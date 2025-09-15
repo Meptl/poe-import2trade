@@ -118,12 +118,13 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // Function to clean up brackets and remove "|"
+    // Normalize advanced-format tooltip decorations before matching stats to trade filters.
     const cleanLine = (line) => {
       return line
-        .replace(/\[[^\]|]+\|([^\]]+)\]/g, "$1")  // extract text after | in [x|y] brackets
-        .replace(/[\[\]]/g, "")                     // remove remaining brackets
-        .replace(/\(\d+\.?\d*-\d+\.?\d*\)/g, '');  // strip (min-max) roll annotations from advanced format
+        .replace(/\[[^\]|]+\|([^\]]+)\]/g, "$1") // Extract text after | in [x|y] brackets.
+        .replace(/[\[\]]/g, "") // Remove remaining square brackets.
+        .replace(/\(\d+\.?\d*-\d+\.?\d*\)/g, "") // Strip standalone (min-max) roll annotations.
+        .replace(/\s*\((desecrated|fractured)\)$/, ""); // Remove desecrated and fractured modifiers.
     };
 
 

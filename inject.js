@@ -63,30 +63,25 @@ function waitForApp() {
                 if (event.data.type === "SET_STAT_FILTER_FROM_TEXT") {
                     const { humanText, min, max } = event.data;
 
-                    // Remove (desecrated) and (fractured) modifiers. This
-                    // treats them like explicit modifiers. This assumes that an
-                    // explicit mod variant exists for these types of mods.
-                    const cleanText = humanText.replace(/\s*\((desecrated|fractured)\)$/, '');
-
                     // Collect stat IDs for the base text and variants
                     const statIds = [];
 
                     // Add base stat if it exists
-                    if (statsMap[cleanText]) {
-                        statIds.push(...statsMap[cleanText]);
+                    if (statsMap[humanText]) {
+                        statIds.push(...statsMap[humanText]);
                     }
 
                     // Add variants if they exist
                     const variants = ['Local', 'Global', 'Jewel'];
                     for (const variant of variants) {
-                        const variantText = `${cleanText} (${variant})`;
+                        const variantText = `${humanText} (${variant})`;
                         if (statsMap[variantText]) {
                             statIds.push(...statsMap[variantText]);
                         }
                     }
 
                     if (statIds.length === 0) {
-                        if (DEBUG) console.log(`No matching stat ID found for "${cleanText}" or its variants.`);
+                        if (DEBUG) console.log(`No matching stat ID found for "${humanText}" or its variants.`);
                         return;
                     }
 
