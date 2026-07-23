@@ -100,16 +100,45 @@ document.addEventListener("DOMContentLoaded", () => {
       itemClass = ITEM_CLASS_OVERRIDES[rawClass] ?? rawClass;
     }
 
-    // Filter lines: skip separators, metadata lines with ':', and implicit mod blocks.
-    // Implicit headers use '—' not ':', so they pass the colon check — track them with state.
-    let filteredLines = [];
-    let skipImplicit = false;
-    lines.slice(1).forEach(line => {
-      if (/^[\s-]*$/.test(line)) { skipImplicit = false; return; }  // separator resets state
-      if (line.includes(":")) return;                                 // metadata line
-      if (/^\{\s*Implicit Modifier/i.test(line)) { skipImplicit = true; return; } // implicit header
-      if (skipImplicit) return;                                       // implicit value line
-      filteredLines.push(line);
+    // Keep only explicit item stats; skip item metadata and advanced implicit-mod sections.
+    const statLines = [];
+    let reachedStats = false;
+    let skipAdvancedSection = false;
+
+    lines.slice(1).forEach((line) => {
+      const trimmedLine = line.trim();
+
+      if (trimmedLine.startsWith("Item Level:")) {
+        reachedStats = true;
+        return;
+      }
+
+      if (!reachedStats || trimmedLine === "") {
+        return;
+      }
+
+      if (trimmedLine === "--------") {
+        skipAdvancedSection = false;
+        return;
+      }
+
+      if (trimmedLine.startsWith("{ Implicit Modifier")) {
+        skipAdvancedSection = true;
+        return;
+      }
+
+      if (skipAdvancedSection) {
+        return;
+      }
+
+      statLines.push(trimmedLine);
+    });
+
+    const filteredLines = statLines.filter((line) => {
+      const isAdvancedModifierHeader = line.startsWith("{") && line.endsWith("}");
+      const isDesecratedAffixMarker = /^Desecrated (Prefix|Suffix)$/i.test(line);
+
+      return !line.includes(":") && !isAdvancedModifierHeader && !isDesecratedAffixMarker;
     });
 
     if (filteredLines.length === 0) {
@@ -123,7 +152,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return line
         .replace(/\[[^\]|]+\|([^\]]+)\]/g, "$1") // Extract text after | in [x|y] brackets.
         .replace(/[\[\]]/g, "") // Remove remaining square brackets.
+        .replace(/([+-]?\d+(?:\.\d+)?)\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "$1") // Remove roll ranges attached to a value.
         .replace(/\(\d+\.?\d*-\d+\.?\d*\)/g, "") // Strip standalone (min-max) roll annotations.
+        .replace(/\s+\u2014\s+Unscalable Value$/i, "") // Remove the advanced-format unscalable marker.
         .replace(/\s*\((desecrated|fractured)\)$/, ""); // Remove desecrated and fractured modifiers.
     };
 
@@ -151,7 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // Handle numbers anywhere in the line (e.g., "Gain 3 Mana per Enemy Killed")
       if (/\d+/.test(cleanedLine)) {
         const humanText = cleanedLine.replace(/[+-]?(\d+(\.\d+)?)/g, "#").trim();
-        const min = parseFloat(cleanedLine.match(/[+-]?\d+/)?.[0] || 0);
+        const min = parseFloat(cleanedLine.match(/[+-]?\d*\.?\d+/)?.[0] || 0);
         return { humanText, min };
       }
 
