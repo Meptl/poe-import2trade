@@ -63,321 +63,97 @@ document.addEventListener("DOMContentLoaded", () => {
   genericElementalResistsCheckbox.addEventListener("change", saveToLocalStorage);
   clearCheckbox.addEventListener("change", saveToLocalStorage);
 
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-
-    const fullText = itemText.value.trim();
-    if (!fullText) {
-      status.textContent = "Please paste the item text.";
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const showError = (message) => {
+      status.textContent = message;
       status.style.color = "red";
-      return;
-    }
-
-    // Split the text into lines
-    const lines = fullText.split("\n");
-
-    // Map from in-game "Item Class:" tooltip text to the trade site's filter option text.
-    // The trade site uses the plural form for almost all classes; only the exceptions below
-    // differ from the in-game name. Unknown classes fall through unchanged so future item
-    // types are handled gracefully without requiring an extension update.
-    const ITEM_CLASS_OVERRIDES = {
-      // Weapons
-      "Quarterstaves":       "Quarterstaff",
-      // One-handed melee
-      "One Hand Swords":     "One Hand Swords",
-      "One Hand Axes":       "One Hand Axes",
-      "One Hand Maces":      "One Hand Maces",
-      // Two-handed melee
-      "Two Hand Swords":     "Two Hand Swords",
-      "Two Hand Axes":       "Two Hand Axes",
-      "Two Hand Maces":      "Two Hand Maces",
     };
 
-    // Extract the item class (always the first line)
-    let itemClass = null;
-    if (lines[0].startsWith("Item Class:")) {
-      const rawClass = lines[0].replace("Item Class:", "").trim();
-      itemClass = ITEM_CLASS_OVERRIDES[rawClass] ?? rawClass;
+    const text = itemText.value.trim();
+    if (!text) return showError("Please paste the item text.");
+
+    const { itemClass, stats } = parseItem(text, {
+      attributes: genericAttributesCheckbox.checked,
+      resists: genericElementalResistsCheckbox.checked,
+      minBuffer: minBufferInput.valueAsNumber || 0,
+      maxBuffer: maxBufferInput.valueAsNumber || 0,
+    });
+    if (!stats.length) return showError("Paste advanced item text with Prefix Modifier or Suffix Modifier headers.");
+
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!/^https:\/\/(?:[\w-]+\.)*pathofexile\.com\/trade2(?:\/|$)/.test(tab?.url)) {
+        return showError("Open the PoE 2 trade search first.");
+      }
+
+      const [injection] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        world: "MAIN",
+        func: applyTradeFilters,
+        args: [{ itemClass, stats, clear: clearCheckbox.checked }],
+      });
+      const result = injection?.result;
+      if (!result) return showError("Could not update the trade form. Reload the page and try again.");
+      if (result.error) return showError(result.error);
+
+      const { applied, categoryMissing } = result;
+      status.textContent = `Applied ${applied} of ${stats.length} stats.`;
+      if (categoryMissing) status.textContent += ` Unknown item class: ${itemClass}.`;
+      status.style.color = applied === stats.length && !categoryMissing ? "green" : "darkorange";
+    } catch (error) {
+      showError(`Failed to set filters: ${error.message}`);
     }
-
-    // Keep only explicit item stats; skip item metadata and advanced implicit-mod sections.
-    const statLines = [];
-    let reachedStats = false;
-    let skipAdvancedSection = false;
-
-    lines.slice(1).forEach((line) => {
-      const trimmedLine = line.trim();
-
-      if (trimmedLine.startsWith("Item Level:")) {
-        reachedStats = true;
-        return;
-      }
-
-      if (!reachedStats || trimmedLine === "") {
-        return;
-      }
-
-      if (trimmedLine === "--------") {
-        skipAdvancedSection = false;
-        return;
-      }
-
-      if (trimmedLine.startsWith("{ Implicit Modifier")) {
-        skipAdvancedSection = true;
-        return;
-      }
-
-      if (skipAdvancedSection) {
-        return;
-      }
-
-      statLines.push(trimmedLine);
-    });
-
-    const filteredLines = statLines.filter((line) => {
-      const isAdvancedModifierHeader = line.startsWith("{") && line.endsWith("}");
-      const isDesecratedAffixMarker = /^Desecrated (Prefix|Suffix)$/i.test(line);
-
-      return !line.includes(":") && !isAdvancedModifierHeader && !isDesecratedAffixMarker;
-    });
-
-    if (filteredLines.length === 0) {
-      status.textContent = "No valid stats found in the text.";
-      status.style.color = "red";
-      return;
-    }
-
-    // Normalize advanced-format tooltip decorations before matching stats to trade filters.
-    const cleanLine = (line) => {
-      return line
-        .replace(/\[[^\]|]+\|([^\]]+)\]/g, "$1") // Extract text after | in [x|y] brackets.
-        .replace(/[\[\]]/g, "") // Remove remaining square brackets.
-        .replace(/([+-]?\d+(?:\.\d+)?)\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "$1") // Remove roll ranges attached to a value.
-        .replace(/\(\d+\.?\d*-\d+\.?\d*\)/g, "") // Strip standalone (min-max) roll annotations.
-        .replace(/\s+\u2014\s+Unscalable Value$/i, "") // Remove the advanced-format unscalable marker.
-        .replace(/\s*\((desecrated|fractured)\)$/, ""); // Remove desecrated and fractured modifiers.
-    };
-
-
-    let parsedStats = filteredLines.map((line) => {
-      const cleanedLine = cleanLine(line);
-
-      // Handle ranges (e.g., "Adds 10 to 16 Physical Damage to Attacks")
-      if (/(\d+)\s+to\s+(\d+)/.test(cleanedLine)) {
-        const humanText = cleanedLine.replace(/(\d+)\s+to\s+(\d+)/g, "# to #");
-        const matches = cleanedLine.match(/(\d+)\s+to\s+(\d+)/);
-        const minVal = parseFloat(matches[1]);
-        const maxVal = parseFloat(matches[2]);
-        const min = Math.floor((minVal + maxVal) / 2);
-        return { humanText, min };
-      }
-
-      // Handle single numbers with optional `%` at the start (e.g., "34% increased Projectile Speed")
-      if (/^[+-]?\d+%?/.test(cleanedLine)) {
-        const humanText = cleanedLine.replace(/^[+-]?(\d+(\.\d+)?)/g, "#").trim();
-        const min = parseFloat(cleanedLine.match(/[+-]?\d*\.?\d+/)?.[0] || 0);
-        return { humanText, min };
-      }
-
-      // Handle numbers anywhere in the line (e.g., "Gain 3 Mana per Enemy Killed")
-      if (/\d+/.test(cleanedLine)) {
-        const humanText = cleanedLine.replace(/[+-]?(\d+(\.\d+)?)/g, "#").trim();
-        const min = parseFloat(cleanedLine.match(/[+-]?\d*\.?\d+/)?.[0] || 0);
-        return { humanText, min };
-      }
-
-      // Carry over lines with no numeric values
-      return { humanText: cleanedLine.trim(), min: null };
-    });
-
-    let attributes = {};
-    if (genericAttributesCheckbox.checked) {
-      // Use reduce() to split parsedStats into two buckets: attributes and
-      // everything else.
-      const [ attr, other ] = parsedStats.reduce(([attr, other], parsed) => {
-        const text = parsed.humanText;
-        if (text.includes("Dexterity") || text.includes("Strength") || text.includes("Intelligence")) {
-          attr.push(parsed);
-        } else {
-          other.push(parsed);
-        }
-        return [attr, other];
-      }, [[], []]);
-
-      parsedStats = other;
-
-      // Convert attributes to fixed string: ATTRIBUTES.
-      const transformedAttr = attr.map(({ humanText, min}) => {
-        const modifiedLine = humanText.replace(/Dexterity|Strength|Intelligence/g, "ATTRIBUTES");
-        return { humanText: modifiedLine, min };
-      })
-      // Dedupe the array, summing the min values.
-      .reduce((dict, { humanText, min }) => {
-        if (dict[humanText]) {
-          dict[humanText].min += min; // Sum the min values
-        } else {
-          dict[humanText] = { humanText, min };
-        }
-        return dict;
-      }, {});
-
-      attributes = transformedAttr;
-    }
-
-    let elementalResists = {};
-    if (genericElementalResistsCheckbox.checked) {
-      // Use reduce() to split parsedStats into two buckets: elem resist and
-      // everything else.
-      const [resist, other] = parsedStats.reduce(([resist, other], parsed) => {
-        const text = parsed.humanText;
-        if (text.includes("Lightning Resistance") || text.includes("Cold Resistance") || text.includes("Fire Resistance")) {
-          resist.push(parsed);
-        } else {
-          other.push(parsed);
-        }
-        return [resist, other];
-      }, [[], []]);
-
-      parsedStats = other;
-
-      const transformedResist = resist.map(({ humanText, min }) => {
-          const modifiedLine = humanText.replace(/Lightning|Cold|Fire/g, "ELEMENTAL_RESIST");
-          return { humanText: modifiedLine, min };
-        })
-        .reduce((dict, { humanText, min }) => {
-          if (dict[humanText]) {
-            dict[humanText].min += min; // Sum the min values
-          } else {
-            dict[humanText] = { humanText, min };
-          }
-          return dict;
-        }, {});
-
-      elementalResists = transformedResist;
-    }
-
-    // Adjust min and max values based on min and max buffer value if available
-    const minBufferValue = parseFloat(minBufferInput.value) || 0;
-    const maxBufferValue = parseFloat(maxBufferInput.value) || 0;
-    
-    const minMultiplier = 1 - minBufferValue * 0.01;
-    const maxMultiplier = 1 + maxBufferValue * 0.01;
-    
-    const adjustValue = (value, multiplier) => {
-      const adjusted = value * multiplier;
-      return Number.isInteger(value) ? Math.round(adjusted) : parseFloat(adjusted.toFixed(2));
-    };
-
-    // if max buffer is not provided, max is null so it won't be set on filter
-    
-    parsedStats = parsedStats.map(stat => {
-      if (stat.min !== null) {
-        return {
-          ...stat,
-          min: adjustValue(stat.min, minMultiplier),
-          max: maxBufferValue > 0 ? adjustValue(stat.min, maxMultiplier) : null,
-        };
-      }
-      return { ...stat, max: null };
-    });
-    
-    Object.keys(attributes).forEach(key => {
-      const originalMin = attributes[key].min;
-      attributes[key].min = adjustValue(originalMin, minMultiplier);
-      attributes[key].max = maxBufferValue > 0 ? adjustValue(originalMin, maxMultiplier) : null;
-    });
-    
-    Object.keys(elementalResists).forEach(key => {
-      const originalMin = elementalResists[key].min;
-      elementalResists[key].min = adjustValue(originalMin, minMultiplier);
-      elementalResists[key].max = maxBufferValue > 0 ? adjustValue(originalMin, maxMultiplier) : null;
-    });
-    
-
-    // Inject the postMessage logic into the active tab
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const tabId = tabs[0].id;
-
-      chrome.scripting.executeScript(
-        {
-          target: { tabId: tabId },
-          func: (parsedStats, attributes, elementalResists, itemClass, clear) => {
-            // Clear first if needed.
-            if (clear) {
-              window.postMessage(
-                {
-                  type: "CLEAR_SEARCH_FORM",
-                },
-                "*"
-              );
-            }
-
-            // Send parsed stats
-            parsedStats.forEach(({ humanText, min, max }) => {
-              window.postMessage(
-                {
-                  type: "SET_STAT_FILTER_FROM_TEXT",
-                  humanText,
-                  min,
-                  max
-                },
-                "*"
-              );
-            });
-
-            // Send attribute stats
-            Object.entries(attributes).forEach(([humanText, {count, min, max}]) => {
-              window.postMessage(
-                {
-                  type: "SET_EXPANDED_STAT_FILTER",
-                  humanText,
-                  count,
-                  min,
-                  max
-                },
-                "*"
-              );
-            });
-
-            // Send elemental resist stats
-            Object.entries(elementalResists).forEach(([humanText, {count, min, max}]) => {
-              window.postMessage(
-                {
-                  type: "SET_EXPANDED_STAT_FILTER",
-                  humanText,
-                  count,
-                  min,
-                  max
-                },
-                "*"
-              );
-            });
-
-
-            // Send item class (if available)
-            if (itemClass) {
-              window.postMessage(
-                {
-                  type: "SET_ITEM_CLASS_FILTER",
-                  itemClass,
-                },
-                "*"
-              );
-            }
-          },
-          args: [parsedStats, attributes, elementalResists, itemClass, clearCheckbox.checked],
-        },
-        () => {
-          if (chrome.runtime.lastError) {
-            status.textContent = "Failed to set filters.";
-            status.style.color = "red";
-          } else {
-            const statsCount = parsedStats.length + Object.keys(attributes).length + Object.keys(elementalResists).length;
-            status.textContent = `Filters applied for ${statsCount} stats.`;
-            status.style.color = "green";
-          }
-        }
-      );
-    });
   });
 });
+
+function parseItem(text, { attributes, resists, minBuffer, maxBuffer }) {
+  const lines = text.split("\n").map(line => line.trim());
+  const itemClass = lines[0].match(/^Item Class:\s*(.+)$/)?.[1];
+  const stats = [];
+  const sums = new Map();
+  let inAffix = false;
+
+  for (const line of lines) {
+    if (line === "--------" || line.startsWith("{")) {
+      inAffix = /^\{ (Prefix|Suffix) Modifier\b/.test(line);
+      continue;
+    }
+    if (!inAffix || !line) continue;
+
+    const cleaned = line.replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "");
+
+    const range = cleaned.match(/(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)/);
+    const number = cleaned.match(/[+-]?\d+(?:\.\d+)?/);
+    const value = range ? Math.floor((Number(range[1]) + Number(range[2])) / 2)
+      : number ? Number(number[0]) : null;
+    const humanText = cleaned.replace(/[+-]?\d+(?:\.\d+)?/g, "#");
+
+    let alternatives;
+    if (attributes && /^# to (Strength|Dexterity|Intelligence)$/.test(humanText)) {
+      alternatives = ["Strength", "Dexterity", "Intelligence"].map(name => `# to ${name}`);
+    } else if (resists && /^#% to (Fire|Cold|Lightning) Resistance$/.test(humanText)) {
+      alternatives = ["Fire", "Cold", "Lightning"].map(name => `#% to ${name} Resistance`);
+    }
+    if (alternatives) {
+      const key = alternatives[0];
+      if (!sums.has(key)) sums.set(key, { alternatives, value: 0 });
+      sums.get(key).value += value;
+    } else {
+      stats.push({ humanText, value });
+    }
+  }
+
+  stats.push(...sums.values());
+  const filters = stats.map(({ value, ...stat }) => {
+    if (value === null) return stat;
+    const adjust = percent => {
+      const adjusted = value * (1 + percent / 100);
+      return Number.isInteger(value) ? Math.round(adjusted) : Number(adjusted.toFixed(2));
+    };
+    stat.min = adjust(-minBuffer);
+    if (maxBuffer > 0) stat.max = adjust(maxBuffer);
+    return stat;
+  });
+  return { itemClass, stats: filters };
+}

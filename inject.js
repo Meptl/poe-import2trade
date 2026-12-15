@@ -1,192 +1,72 @@
-const MAX_RETRIES = 100;
-let retryCount = 0;
-const DEBUG = false;
+// Executed in the page's MAIN world by chrome.scripting; keep dependencies local.
+function applyTradeFilters({ itemClass, stats, clear }) {
+  const provides = document.querySelector("#trade")?.__vue_app__?._context.provides;
+  const store = provides?.store;
+  const data = provides?.static_;
+  const entries = data?.knownStats?.find(group => group.id === "explicit")?.entries;
+  const categories = data?.propertyFilters?.find(group => group.id === "type_filters")
+    ?.filters.find(filter => filter.id === "category")?.option.options;
+  if (!store || !entries?.length || !categories?.length) {
+    return { error: "Trade filters are unavailable. Wait for the search page to load and try again." };
+  }
+  if (data.realm !== "poe2" || store.state.persistent.tab !== "search") {
+    return { error: "Open Search Listed Items on PoE 2 Trade first." };
+  }
 
-// Function to wait for the `app` variable
-function waitForApp() {
-    try {
-        if (window.app?.$data?.static_) {
-            const staticData = window.app.$data.static_;
+  const className = itemClass?.replace(/^(One|Two) Hand /, "$1-Handed ")
+    .replace(/([Ss])taves$/, "$1taff").replace(/^Foci$/, "Focus");
+  const category = categories.find(({ text }) => text === className)
+    ?? categories.find(({ text }) => `${text.replace(/^Any /, "")}s` === className);
 
-            // Get the stats
-            const knownStatsArray = staticData.knownStats || [];
-            const knownStats = knownStatsArray.find(stat => stat.id === "explicit");
-
-            if (!knownStats) {
-                console.error("Error: Could not find 'explicit' stats in knownStats.");
-                return;
-            }
-
-            // Build the stats map
-            const statsMap = knownStats.entries.reduce((map, stat) => {
-                if (map[stat.text]) {
-                    map[stat.text].push(stat.id);
-                } else {
-                    map[stat.text] = [stat.id];
-                }
-
-                return map;
-            }, {});
-
-            if (DEBUG) console.log("Stats map built:", statsMap);
-            window.statsMap = statsMap;
-
-            // Get the item category
-
-            const propertyFilters = staticData.propertyFilters || [];
-            const itemClassFilter = propertyFilters.find(filter => filter.id === 'type_filters')?.filters;
-
-            if (!itemClassFilter) {
-                console.error("Error: Could not find item class filter.");
-                return;
-            }
-
-            const itemClassOptions = itemClassFilter[0].option?.options || [];
-            const itemClassMap = itemClassOptions.reduce((map, entry) => {
-                map[entry.text] = [entry.id];
-                return map;
-            }, {});
-
-            if (DEBUG) console.log("Item Class Map Built:", itemClassMap);
-            window.itemClassMap = itemClassMap;
-
-            // Add event listener for stat lookups and filter setting
-            window.addEventListener("message", (event) => {
-                if (event.source !== window) return; // Only accept messages from the same page
-
-                // Handle clear search form
-                if (event.data.type === "CLEAR_SEARCH_FORM") {
-                    window.app.$store.commit("clearSearchForm");
-                }
-
-                // Handle stat filters
-                if (event.data.type === "SET_STAT_FILTER_FROM_TEXT") {
-                    const { humanText, min, max } = event.data;
-
-                    // Collect stat IDs for the base text and variants
-                    const statIds = [];
-
-                    // Add base stat if it exists
-                    if (statsMap[humanText]) {
-                        statIds.push(...statsMap[humanText]);
-                    }
-
-                    // Add variants if they exist
-                    const variants = ['Local', 'Global', 'Jewel'];
-                    for (const variant of variants) {
-                        const variantText = `${humanText} (${variant})`;
-                        if (statsMap[variantText]) {
-                            statIds.push(...statsMap[variantText]);
-                        }
-                    }
-
-                    if (statIds.length === 0) {
-                        if (DEBUG) console.log(`No matching stat ID found for "${humanText}" or its variants.`);
-                        return;
-                    }
-
-                    if (statIds.length > 1) {
-                        if (DEBUG) console.log(`Duplicate stat IDs found for "${humanText}":`, statIds);
-
-                        const currentStats = window.app.$store.state.persistent.stats;
-                        const newGroupIndex = currentStats.length;
-
-                        window.app.$store.commit("pushStatGroup", {
-                            filters: statIds.map((id) => ({
-                                id,
-                                value: { min, max },
-                            })),
-                            type: "count",
-                        });
-
-                        window.app.$store.commit("setStatGroupValue", {
-                            group: newGroupIndex,
-                            value: { min: 1 },
-                        });
-
-                        if (DEBUG) console.log(`New 'count' group added for "${humanText}" at index ${newGroupIndex}:`, statIds);
-                    } else {
-                        const statId = statIds[0];
-                        if (window.app?.$store) {
-                            window.app.$store.commit("setStatFilter", {
-                                group: 0,
-                                value: { id: statId, value: { min, max } },
-                            });
-
-                            if (DEBUG) console.log(`Stat filter set for ${statId} (Text: "${humanText}"): Min: ${min}, Max: ${max}`);
-                        }
-                    }
-                }
-
-                // Handle attribute and elemental resist filter
-                if (event.data.type === "SET_EXPANDED_STAT_FILTER") {
-                    const { humanText, min, max } = event.data;
-
-                    const statIds = [];
-                    ["Dexterity", "Intelligence", "Strength"].forEach(attr => {
-                        const expandedText = humanText.replace("ATTRIBUTES", attr);
-                        if (statsMap[expandedText]) {
-                            statIds.push(...statsMap[expandedText]);
-                        }
-                    });
-                    ["Lightning", "Cold", "Fire"].forEach(element => {
-                        const expandedText = humanText.replace("ELEMENTAL_RESIST", element);
-                        if (statsMap[expandedText]) {
-                            statIds.push(...statsMap[expandedText]);
-                        }
-                    });
-
-                    if (statIds.length === 0) {
-                        return
-                    }
-
-                    const currentStats = window.app.$store.state.persistent.stats;
-                    const newGroupIndex = currentStats.length;
-
-                    window.app.$store.commit("pushStatGroup", {
-                        filters: statIds.map((id) => ({
-                            id,
-                        })),
-                        type: "weight",
-                    });
-
-                    window.app.$store.commit("setStatGroupValue", {
-                        group: newGroupIndex,
-                        value: { min, max },
-                    });
-                }
-
-                // Handle item class
-                if (event.data.type === "SET_ITEM_CLASS_FILTER") {
-                    const { itemClass } = event.data;
-                    if (!window.itemClassMap[itemClass]) {
-                        if (DEBUG) console.log(`No item class found for "${itemClass}".`);
-                        return;
-                    }
-
-                    const id = window.itemClassMap[itemClass];
-
-                    window.app.$store.commit("setPropertyFilter", {
-                        group: "type_filters",
-                        index: "category",
-                        value: { option: id[0] },
-                    });
-
-                    if (DEBUG) console.log(`Item class set: "${itemClass}" → ID: ${id}`);
-                }
-            });
-
-            if (DEBUG) console.log('Event listener for "SET_STAT_FILTER_FROM_TEXT" added.');
-        } else if (retryCount < MAX_RETRIES) {
-            retryCount++;
-            setTimeout(waitForApp, 100);
-        } else {
-            console.error('Failed to retrieve `app.$data.static_` after maximum retries.');
-        }
-    } catch (error) {
-        console.error('Error accessing `app` variable:', error);
+  // Different IDs can share a label or differ only by a locality suffix.
+  const byText = new Map();
+  for (const { humanText, alternatives } of stats) {
+    for (const text of alternatives ?? [humanText]) {
+      byText.set(text, []);
+      if (text.includes("% reduced ")) byText.set(text.replace("% reduced ", "% increased "), []);
     }
-}
+  }
+  for (const { id, text } of entries) {
+    const label = text.replace(/ \((Local|Global|Jewel)\)$/, "");
+    byText.get(label)?.push(id);
+  }
 
-// Start waiting for the `app` variable
-setTimeout(waitForApp, 200);
+  const matches = [];
+  for (const { humanText, alternatives, min, max } of stats) {
+    if (alternatives) {
+      const ids = alternatives.flatMap(text => byText.get(text) ?? []);
+      if (ids.length) matches.push({ ids, type: "weight", value: { min, max } });
+      continue;
+    }
+
+    let ids = byText.get(humanText);
+    let value = { min, max };
+    if (!ids.length && min != null && humanText.includes("% reduced ")) {
+      // Trade expresses reductions as negative increases: at least 35% reduced means max -35.
+      ids = byText.get(humanText.replace("% reduced ", "% increased "));
+      value = { min: max == null ? undefined : -max, max: -min };
+    }
+    if (ids.length) matches.push({ ids, type: ids.length > 1 ? "count" : "and", value });
+  }
+  if (!matches.length) return { error: "No matching explicit stats found on PoE 2 Trade." };
+
+  if (clear) store.commit("clearSearchForm");
+  if (category) {
+    store.commit("setPropertyFilter", {
+      group: "type_filters", index: "category", value: { option: category.id },
+    });
+  }
+  for (const { ids, type, value } of matches) {
+    if (type === "and") {
+      store.commit("setStatFilter", { group: 0, value: { id: ids[0], value } });
+    } else {
+      const group = store.state.persistent.stats.length;
+      const filters = ids.map(id => ({ id, value: type === "count" ? { ...value } : { weight: 1 } }));
+      store.commit("pushStatGroup", { type, filters });
+      store.commit("setStatGroupValue", { group, value: type === "count" ? { min: 1 } : value });
+    }
+  }
+  store.commit("setSearchDirty");
+  store.commit("showAdvancedSearch", true);
+  return { applied: matches.length, categoryMissing: Boolean(itemClass && !category) };
+}
