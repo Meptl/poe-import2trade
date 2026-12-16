@@ -112,11 +112,31 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-const attributeWeights = { "# to Strength": 1, "# to Dexterity": 1, "# to Intelligence": 1 };
-const resistanceWeights = {
-  "#% to Fire Resistance": 1,
-  "#% to Cold Resistance": 1,
-  "#% to Lightning Resistance": 1,
+const pseudoGroups = {
+  attributes: {
+    id: "pseudo.pseudo_total_attributes",
+    multipliers: {
+      "# to Strength": 1,
+      "# to Dexterity": 1,
+      "# to Intelligence": 1,
+      "# to Strength and Dexterity": 2,
+      "# to Strength and Intelligence": 2,
+      "# to Dexterity and Intelligence": 2,
+      "# to all Attributes": 3,
+    },
+  },
+  resists: {
+    id: "pseudo.pseudo_total_elemental_resistance",
+    multipliers: {
+      "#% to Fire Resistance": 1,
+      "#% to Cold Resistance": 1,
+      "#% to Lightning Resistance": 1,
+      "#% to Fire and Cold Resistances": 2,
+      "#% to Fire and Lightning Resistances": 2,
+      "#% to Cold and Lightning Resistances": 2,
+      "#% to all Elemental Resistances": 3,
+    },
+  },
 };
 
 const addedDamageLabels = new Map();
@@ -153,16 +173,20 @@ function parseItem(text, { attributes, resists, attacks, minBuffer, maxBuffer })
     const number = cleaned.match(/[+-]?\d+(?:\.\d+)?/);
     const value = range ? Math.floor((Number(range[1]) + Number(range[2])) / 2)
       : number ? Number(number[0]) : null;
-    if (attributes && Object.hasOwn(attributeWeights, humanText)) {
-      sums.set(attributeWeights, (sums.get(attributeWeights) ?? 0) + value);
-    } else if (resists && Object.hasOwn(resistanceWeights, humanText)) {
-      sums.set(resistanceWeights, (sums.get(resistanceWeights) ?? 0) + value);
+    if (attributes && value !== null && Object.hasOwn(pseudoGroups.attributes.multipliers, humanText)) {
+      const { id, multipliers } = pseudoGroups.attributes;
+      sums.set(id, (sums.get(id) ?? 0) + value * multipliers[humanText]);
+    } else if (resists && value !== null && Object.hasOwn(pseudoGroups.resists.multipliers, humanText)) {
+      const { id, multipliers } = pseudoGroups.resists;
+      sums.set(id, (sums.get(id) ?? 0) + value * multipliers[humanText]);
     } else {
       stats.push({ humanText, value });
     }
   }
 
-  for (const [weights, value] of sums) stats.push({ weights, value });
+  for (const [key, value] of sums) {
+    stats.push(typeof key === "string" ? { id: key, value } : { weights: key, value });
+  }
   const filters = stats.map(({ value, ...stat }) => {
     if (value === null) return stat;
     const isLocal = localWeights && stat.weights === localWeights;

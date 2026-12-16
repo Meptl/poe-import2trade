@@ -4,6 +4,7 @@ function applyTradeFilters({ itemClass, stats, clear }) {
   const store = provides?.store;
   const data = provides?.static_;
   const entries = data?.knownStats?.find(group => group.id === "explicit")?.entries;
+  const pseudoIds = new Set(data?.knownStats?.find(group => group.id === "pseudo")?.entries?.map(({ id }) => id));
   const categories = data?.propertyFilters?.find(group => group.id === "type_filters")
     ?.filters.find(filter => filter.id === "category")?.option.options;
   if (!store || !entries?.length || !categories?.length) {
@@ -20,7 +21,8 @@ function applyTradeFilters({ itemClass, stats, clear }) {
 
   // Different IDs can share a label or differ only by a locality suffix.
   const byText = new Map();
-  for (const { humanText, weights } of stats) {
+  for (const { id, humanText, weights } of stats) {
+    if (id) continue;
     for (const text of weights ? Object.keys(weights) : [humanText]) {
       byText.set(text, []);
       if (text.includes("% reduced ")) byText.set(text.replace("% reduced ", "% increased "), []);
@@ -32,7 +34,11 @@ function applyTradeFilters({ itemClass, stats, clear }) {
   }
 
   const matches = [];
-  for (const { humanText, weights, min, max } of stats) {
+  for (const { id, humanText, weights, min, max } of stats) {
+    if (id) {
+      if (pseudoIds.has(id)) matches.push({ type: "and", filter: { id, value: { min, max } } });
+      continue;
+    }
     if (weights) {
       const filters = [];
       for (const [text, weight] of Object.entries(weights)) {
@@ -56,7 +62,7 @@ function applyTradeFilters({ itemClass, stats, clear }) {
       matches.push({ type: "count", filters, value: { min: 1 } });
     }
   }
-  if (!matches.length) return { error: "No matching explicit stats found on PoE 2 Trade." };
+  if (!matches.length) return { error: "No matching stats found on PoE 2 Trade." };
 
   if (clear) store.commit("clearSearchForm");
   if (category) {
