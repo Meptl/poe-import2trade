@@ -116,7 +116,7 @@ function parseItem(text, { attributes, resists, minBuffer, maxBuffer }) {
 
   for (const line of lines) {
     if (line === "--------" || line.startsWith("{")) {
-      inAffix = /^\{ (Prefix|Suffix) Modifier\b/.test(line);
+      inAffix = /^\{\s+(?:[\w-]+\s+)*(?:Prefix|Suffix)\s+Modifier\b/.test(line);
       continue;
     }
     if (!inAffix || !line) continue;
