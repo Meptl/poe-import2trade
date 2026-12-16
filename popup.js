@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const clearCheckbox = document.getElementById("clearCheckbox");
   const genericAttributesCheckbox = document.getElementById("genericAttributes");
   const genericElementalResistsCheckbox = document.getElementById("genericElementalResists");
+  const genericElementalAttacksCheckbox = document.getElementById("genericElementalAttacks");
 
   // ui test
   const syncSliderWithInput = (rangeEl, numberEl) => {
@@ -34,13 +35,14 @@ document.addEventListener("DOMContentLoaded", () => {
   // end ui test
 
   // Load saved values from storage
-  chrome.storage.local.get(["minBuffer", "maxBuffer", "genericAttributes", "genericElementalResists", "clearCheckbox"], (result) => {
+  chrome.storage.local.get(["minBuffer", "maxBuffer", "genericAttributes", "genericElementalResists", "genericElementalAttacks", "clearCheckbox"], (result) => {
     minBufferInput.value = result.minBuffer || 0;
     document.getElementById('minBufferRange').value = result.minBuffer || 0
     maxBufferInput.value = result.maxBuffer || 0;
     document.getElementById('maxBufferRange').value = result.maxBuffer || 0
     genericAttributesCheckbox.checked = result.genericAttributes || false;
     genericElementalResistsCheckbox.checked = result.genericElementalResists || false;
+    genericElementalAttacksCheckbox.checked = result.genericElementalAttacks || false;
     clearCheckbox.checked = result.clearCheckbox || false;
   });
 
@@ -51,6 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
       maxBuffer: maxBufferInput.value,
       genericAttributes: genericAttributesCheckbox.checked,
       genericElementalResists: genericElementalResistsCheckbox.checked,
+      genericElementalAttacks: genericElementalAttacksCheckbox.checked,
       clearCheckbox: clearCheckbox.checked
     });
   };
@@ -61,6 +64,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById('maxBufferRange').addEventListener("input", saveToLocalStorage)
   genericAttributesCheckbox.addEventListener("change", saveToLocalStorage);
   genericElementalResistsCheckbox.addEventListener("change", saveToLocalStorage);
+  genericElementalAttacksCheckbox.addEventListener("change", saveToLocalStorage);
   clearCheckbox.addEventListener("change", saveToLocalStorage);
 
   form.addEventListener("submit", async (event) => {
@@ -76,6 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const { itemClass, stats } = parseItem(text, {
       attributes: genericAttributesCheckbox.checked,
       resists: genericElementalResistsCheckbox.checked,
+      attacks: genericElementalAttacksCheckbox.checked,
       minBuffer: minBufferInput.valueAsNumber || 0,
       maxBuffer: maxBufferInput.valueAsNumber || 0,
     });
@@ -107,9 +112,22 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-function parseItem(text, { attributes, resists, minBuffer, maxBuffer }) {
+const attributeWeights = { "# to Strength": 1, "# to Dexterity": 1, "# to Intelligence": 1 };
+const resistanceWeights = {
+  "#% to Fire Resistance": 1,
+  "#% to Cold Resistance": 1,
+  "#% to Lightning Resistance": 1,
+};
+
+const addedDamageLabels = new Map();
+for (const label of [...Object.keys(attackWeights), ...Object.keys(weaponWeightGroups[0].weights)]) {
+  addedDamageLabels.set(label.toLowerCase(), label);
+}
+
+function parseItem(text, { attributes, resists, attacks, minBuffer, maxBuffer }) {
   const lines = text.split("\n").map(line => line.trim());
   const itemClass = lines[0].match(/^Item Class:\s*(.+)$/)?.[1];
+  const localWeights = weaponWeightGroups.find(group => group.classes.includes(itemClass))?.weights;
   const stats = [];
   const sums = new Map();
   let inAffix = false;
@@ -122,38 +140,42 @@ function parseItem(text, { attributes, resists, minBuffer, maxBuffer }) {
     if (!inAffix || !line) continue;
 
     const cleaned = line.replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "");
-
+    const humanText = cleaned.replace(/[+-]?\d+(?:\.\d+)?/g, "#");
     const range = cleaned.match(/(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)/);
+    const label = attacks && range && addedDamageLabels.get(humanText.toLowerCase());
+    const weights = label && (Object.hasOwn(attackWeights, label) ? attackWeights : localWeights);
+    if (weights) {
+      const average = (Number(range[1]) + Number(range[2])) / 2;
+      sums.set(weights, (sums.get(weights) ?? 0) + average * weights[label]);
+      continue;
+    }
+
     const number = cleaned.match(/[+-]?\d+(?:\.\d+)?/);
     const value = range ? Math.floor((Number(range[1]) + Number(range[2])) / 2)
       : number ? Number(number[0]) : null;
-    const humanText = cleaned.replace(/[+-]?\d+(?:\.\d+)?/g, "#");
-
-    let alternatives;
-    if (attributes && /^# to (Strength|Dexterity|Intelligence)$/.test(humanText)) {
-      alternatives = ["Strength", "Dexterity", "Intelligence"].map(name => `# to ${name}`);
-    } else if (resists && /^#% to (Fire|Cold|Lightning) Resistance$/.test(humanText)) {
-      alternatives = ["Fire", "Cold", "Lightning"].map(name => `#% to ${name} Resistance`);
-    }
-    if (alternatives) {
-      const key = alternatives[0];
-      if (!sums.has(key)) sums.set(key, { alternatives, value: 0 });
-      sums.get(key).value += value;
+    if (attributes && Object.hasOwn(attributeWeights, humanText)) {
+      sums.set(attributeWeights, (sums.get(attributeWeights) ?? 0) + value);
+    } else if (resists && Object.hasOwn(resistanceWeights, humanText)) {
+      sums.set(resistanceWeights, (sums.get(resistanceWeights) ?? 0) + value);
     } else {
       stats.push({ humanText, value });
     }
   }
 
-  stats.push(...sums.values());
+  for (const [weights, value] of sums) stats.push({ weights, value });
   const filters = stats.map(({ value, ...stat }) => {
     if (value === null) return stat;
+    const isLocal = localWeights && stat.weights === localWeights;
     const adjust = percent => {
       const adjusted = value * (1 + percent / 100);
-      return Number.isInteger(value) ? Math.round(adjusted) : Number(adjusted.toFixed(2));
+      // Half-point weapon rolls times hundredth weights can need three places.
+      if (isLocal) return Number(adjusted.toFixed(3));
+      return stat.weights !== attackWeights && Number.isInteger(value) ? Math.round(adjusted) : Number(adjusted.toFixed(2));
     };
     stat.min = adjust(-minBuffer);
     if (maxBuffer > 0) stat.max = adjust(maxBuffer);
     return stat;
   });
+
   return { itemClass, stats: filters };
 }

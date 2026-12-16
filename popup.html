@@ -14,7 +14,7 @@
     <label for="itemText">Paste Item Text:
       <span data-tooltip="Press Ctrl+C on an item in-game, then paste it here.">❔</span>
     </label>
-    <textarea id="itemText" rows="10" placeholder="Paste your item text here"></textarea>
+    <textarea id="itemText" rows="8" placeholder="Paste your item text here"></textarea>
     <div class="checkbox">
       <input type="checkbox" id="genericAttributes" name="genericAttributes" />
       <label for="genericAttributes">Search All Attribute</label>
@@ -26,6 +26,12 @@
       <label for="genericElementalResists">Search All Elemental Resists</label>
       <span class="tooltip-rightfix"
         data-tooltip="Replaces specific elemental resistances with a sum filter for Fire, Cold, and Lightning Res.">❔</span>
+    </div>
+    <div class="checkbox">
+      <input type="checkbox" id="genericElementalAttacks" name="genericElementalAttacks" />
+      <label for="genericElementalAttacks">Search All Added Attacks</label>
+      <span class="tooltip-rightfix"
+        data-tooltip="Match the combined average of added Physical, Fire, Cold and Lightning damage. Local damage uses weights for the weapon class. Damage to attacks is summed separately.">❔</span>
     </div>
     <fieldset>
       <legend>
@@ -63,6 +69,7 @@
   </form>
   <p id="status" class="status" role="status"></p>
   <script src="inject.js"></script>
+  <script src="damage-weights.js"></script>
   <script src="popup.js"></script>
 </body>
 

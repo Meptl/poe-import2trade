@@ -20,8 +20,8 @@ function applyTradeFilters({ itemClass, stats, clear }) {
 
   // Different IDs can share a label or differ only by a locality suffix.
   const byText = new Map();
-  for (const { humanText, alternatives } of stats) {
-    for (const text of alternatives ?? [humanText]) {
+  for (const { humanText, weights } of stats) {
+    for (const text of weights ? Object.keys(weights) : [humanText]) {
       byText.set(text, []);
       if (text.includes("% reduced ")) byText.set(text.replace("% reduced ", "% increased "), []);
     }
@@ -32,10 +32,13 @@ function applyTradeFilters({ itemClass, stats, clear }) {
   }
 
   const matches = [];
-  for (const { humanText, alternatives, min, max } of stats) {
-    if (alternatives) {
-      const ids = alternatives.flatMap(text => byText.get(text) ?? []);
-      if (ids.length) matches.push({ ids, type: "weight", value: { min, max } });
+  for (const { humanText, weights, min, max } of stats) {
+    if (weights) {
+      const filters = [];
+      for (const [text, weight] of Object.entries(weights)) {
+        for (const id of byText.get(text)) filters.push({ id, value: { weight } });
+      }
+      if (filters.length) matches.push({ type: "weight", filters, value: { min, max } });
       continue;
     }
 
@@ -46,7 +49,12 @@ function applyTradeFilters({ itemClass, stats, clear }) {
       ids = byText.get(humanText.replace("% reduced ", "% increased "));
       value = { min: max == null ? undefined : -max, max: -min };
     }
-    if (ids.length) matches.push({ ids, type: ids.length > 1 ? "count" : "and", value });
+    if (ids.length === 1) {
+      matches.push({ type: "and", filter: { id: ids[0], value } });
+    } else if (ids.length > 1) {
+      const filters = ids.map(id => ({ id, value: { ...value } }));
+      matches.push({ type: "count", filters, value: { min: 1 } });
+    }
   }
   if (!matches.length) return { error: "No matching explicit stats found on PoE 2 Trade." };
 
@@ -56,14 +64,13 @@ function applyTradeFilters({ itemClass, stats, clear }) {
       group: "type_filters", index: "category", value: { option: category.id },
     });
   }
-  for (const { ids, type, value } of matches) {
+  for (const { type, filter, filters, value } of matches) {
     if (type === "and") {
-      store.commit("setStatFilter", { group: 0, value: { id: ids[0], value } });
+      store.commit("setStatFilter", { group: 0, value: filter });
     } else {
       const group = store.state.persistent.stats.length;
-      const filters = ids.map(id => ({ id, value: type === "count" ? { ...value } : { weight: 1 } }));
       store.commit("pushStatGroup", { type, filters });
-      store.commit("setStatGroupValue", { group, value: type === "count" ? { min: 1 } : value });
+      store.commit("setStatGroupValue", { group, value });
     }
   }
   store.commit("setSearchDirty");
