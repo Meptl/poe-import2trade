@@ -43,6 +43,10 @@ button:hover {
   margin-bottom: 0.5rem;
 }
 
+fieldset .checkbox:last-child {
+  margin-bottom: 0;
+}
+
 .checkbox label {
   display: inline;
 }
@@ -114,18 +118,17 @@ input[type="range"].rtl {
   width: max-content;
   min-width: 180px;
   max-width: 260px;
+  box-sizing: border-box;
   text-align: left;
   pointer-events: none;
+}
+
+legend [data-tooltip]::after {
+  left: -75px;
+  transform: none;
 }
 
 [data-tooltip]:hover::after {
   visibility: visible;
   opacity: 1;
-}
-
-.tooltip-rightfix::after {
-  left: auto;
-  right: 10%;
-  margin-right: -50px;
-  transform: none;
 }

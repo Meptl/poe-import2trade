@@ -15,24 +15,24 @@
       <span data-tooltip="Press Ctrl+C on an item in-game, then paste it here.">❔</span>
     </label>
     <textarea id="itemText" rows="8" placeholder="Paste your item text here"></textarea>
-    <div class="checkbox">
-      <input type="checkbox" id="genericAttributes" name="genericAttributes" />
-      <label for="genericAttributes">Search All Attribute</label>
-      <span
-        data-tooltip="Replaces attribute mods with the total Attributes pseudo filter.">❔</span>
-    </div>
-    <div class="checkbox">
-      <input type="checkbox" id="genericElementalResists" name="genericElementalResists" />
-      <label for="genericElementalResists">Search All Elemental Resists</label>
-      <span class="tooltip-rightfix"
-        data-tooltip="Replaces elemental resistance mods with the total Elemental Resistance pseudo filter.">❔</span>
-    </div>
-    <div class="checkbox">
-      <input type="checkbox" id="genericElementalAttacks" name="genericElementalAttacks" />
-      <label for="genericElementalAttacks">Search All Added Attacks</label>
-      <span class="tooltip-rightfix"
-        data-tooltip="Match the combined average of added Physical, Fire, Cold and Lightning damage. Local damage uses weights for the weapon class. Damage to attacks is summed separately.">❔</span>
-    </div>
+    <fieldset>
+      <legend>
+        Search All
+        <span data-tooltip="Searches generically over the affix type. For example, +5 Dex and +3 Str will search for +8 Attributes.">❔</span>
+      </legend>
+      <div class="checkbox">
+        <input type="checkbox" id="genericAttributes" name="genericAttributes" />
+        <label for="genericAttributes">Attributes</label>
+      </div>
+      <div class="checkbox">
+        <input type="checkbox" id="genericElementalResists" name="genericElementalResists" />
+        <label for="genericElementalResists">Elemental Resists</label>
+      </div>
+      <div class="checkbox">
+        <input type="checkbox" id="genericElementalAttacks" name="genericElementalAttacks" />
+        <label for="genericElementalAttacks">Added Attacks</label>
+      </div>
+    </fieldset>
     <fieldset>
       <legend>
         Search Range
