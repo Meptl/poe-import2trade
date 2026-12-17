@@ -8,6 +8,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const genericAttributesCheckbox = document.getElementById("genericAttributes");
   const genericElementalResistsCheckbox = document.getElementById("genericElementalResists");
   const genericElementalAttacksCheckbox = document.getElementById("genericElementalAttacks");
+  const checkboxes = [...form.querySelectorAll('input[type="checkbox"]')];
+  const syncLimits = () => {
+    form.elements.limitAttributes.disabled = !genericAttributesCheckbox.checked;
+    form.elements.limitResists.disabled = !genericElementalResistsCheckbox.checked;
+    form.elements.limitAttacks.disabled = !genericElementalAttacksCheckbox.checked;
+  };
 
   // ui test
   const syncSliderWithInput = (rangeEl, numberEl) => {
@@ -35,15 +41,13 @@ document.addEventListener("DOMContentLoaded", () => {
   // end ui test
 
   // Load saved values from storage
-  chrome.storage.local.get(["minBuffer", "maxBuffer", "genericAttributes", "genericElementalResists", "genericElementalAttacks", "clearCheckbox"], (result) => {
+  chrome.storage.local.get(["minBuffer", "maxBuffer", ...checkboxes.map(input => input.id)], (result) => {
     minBufferInput.value = result.minBuffer || 0;
     document.getElementById('minBufferRange').value = result.minBuffer || 0
     maxBufferInput.value = result.maxBuffer || 0;
     document.getElementById('maxBufferRange').value = result.maxBuffer || 0
-    genericAttributesCheckbox.checked = result.genericAttributes || false;
-    genericElementalResistsCheckbox.checked = result.genericElementalResists || false;
-    genericElementalAttacksCheckbox.checked = result.genericElementalAttacks || false;
-    clearCheckbox.checked = result.clearCheckbox || false;
+    for (const input of checkboxes) input.checked = result[input.id] ?? false;
+    syncLimits();
   });
 
   // Save form field changes to local storage
@@ -51,10 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
     chrome.storage.local.set({
       minBuffer: minBufferInput.value,
       maxBuffer: maxBufferInput.value,
-      genericAttributes: genericAttributesCheckbox.checked,
-      genericElementalResists: genericElementalResistsCheckbox.checked,
-      genericElementalAttacks: genericElementalAttacksCheckbox.checked,
-      clearCheckbox: clearCheckbox.checked
+      ...Object.fromEntries(checkboxes.map(input => [input.id, input.checked])),
     });
   };
 
@@ -62,10 +63,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById('minBufferRange').addEventListener("input", saveToLocalStorage)
   maxBufferInput.addEventListener("input", saveToLocalStorage);
   document.getElementById('maxBufferRange').addEventListener("input", saveToLocalStorage)
-  genericAttributesCheckbox.addEventListener("change", saveToLocalStorage);
-  genericElementalResistsCheckbox.addEventListener("change", saveToLocalStorage);
-  genericElementalAttacksCheckbox.addEventListener("change", saveToLocalStorage);
-  clearCheckbox.addEventListener("change", saveToLocalStorage);
+  for (const input of checkboxes) {
+    input.addEventListener("change", () => {
+      syncLimits();
+      saveToLocalStorage();
+    });
+  }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -81,6 +84,9 @@ document.addEventListener("DOMContentLoaded", () => {
       attributes: genericAttributesCheckbox.checked,
       resists: genericElementalResistsCheckbox.checked,
       attacks: genericElementalAttacksCheckbox.checked,
+      limitAttributes: form.elements.limitAttributes.checked,
+      limitResists: form.elements.limitResists.checked,
+      limitAttacks: form.elements.limitAttacks.checked,
       minBuffer: minBufferInput.valueAsNumber || 0,
       maxBuffer: maxBufferInput.valueAsNumber || 0,
     });
@@ -144,17 +150,33 @@ for (const label of [...Object.keys(attackWeights), ...Object.keys(weaponWeightG
   addedDamageLabels.set(label.toLowerCase(), label);
 }
 
-function parseItem(text, { attributes, resists, attacks, minBuffer, maxBuffer }) {
+function parseItem(text, { attributes, resists, attacks, limitAttributes, limitResists, limitAttacks, minBuffer, maxBuffer }) {
   const lines = text.split("\n").map(line => line.trim());
   const itemClass = lines[0].match(/^Item Class:\s*(.+)$/)?.[1];
   const localWeights = weaponWeightGroups.find(group => group.classes.includes(itemClass))?.weights;
   const stats = [];
   const sums = new Map();
   let inAffix = false;
+  let affix = 0;
+
+  function addToGroup(group, value, limit) {
+    let sum = sums.get(group);
+    if (!sum) {
+      sum = { value: 0, count: 0 };
+      sums.set(group, sum);
+    }
+    sum.value += value;
+    // Multiple lines under one modifier header belong to one affix.
+    if (limit && sum.lastAffix !== affix) {
+      sum.count++;
+      sum.lastAffix = affix;
+    }
+  }
 
   for (const line of lines) {
     if (line === "--------" || line.startsWith("{")) {
       inAffix = /^\{\s+(?:[\w-]+\s+)*(?:Prefix|Suffix)\s+Modifier\b/.test(line);
+      if (inAffix) affix++;
       continue;
     }
     if (!inAffix || !line) continue;
@@ -166,7 +188,7 @@ function parseItem(text, { attributes, resists, attacks, minBuffer, maxBuffer })
     const weights = label && (Object.hasOwn(attackWeights, label) ? attackWeights : localWeights);
     if (weights) {
       const average = (Number(range[1]) + Number(range[2])) / 2;
-      sums.set(weights, (sums.get(weights) ?? 0) + average * weights[label]);
+      addToGroup(weights, average * weights[label], limitAttacks);
       continue;
     }
 
@@ -174,18 +196,19 @@ function parseItem(text, { attributes, resists, attacks, minBuffer, maxBuffer })
     const value = range ? Math.floor((Number(range[1]) + Number(range[2])) / 2)
       : number ? Number(number[0]) : null;
     if (attributes && value !== null && Object.hasOwn(pseudoGroups.attributes.multipliers, humanText)) {
-      const { id, multipliers } = pseudoGroups.attributes;
-      sums.set(id, (sums.get(id) ?? 0) + value * multipliers[humanText]);
+      addToGroup(pseudoGroups.attributes, value * pseudoGroups.attributes.multipliers[humanText], limitAttributes);
     } else if (resists && value !== null && Object.hasOwn(pseudoGroups.resists.multipliers, humanText)) {
-      const { id, multipliers } = pseudoGroups.resists;
-      sums.set(id, (sums.get(id) ?? 0) + value * multipliers[humanText]);
+      addToGroup(pseudoGroups.resists, value * pseudoGroups.resists.multipliers[humanText], limitResists);
     } else {
       stats.push({ humanText, value });
     }
   }
 
-  for (const [key, value] of sums) {
-    stats.push(typeof key === "string" ? { id: key, value } : { weights: key, value });
+  for (const [group, { value, count }] of sums) {
+    stats.push(group.id ? { id: group.id, value } : { weights: group, value });
+    if (count) {
+      stats.push({ countLabels: Object.keys(group.multipliers ?? group), min: count, max: count, value: null });
+    }
   }
   const filters = stats.map(({ value, ...stat }) => {
     if (value === null) return stat;

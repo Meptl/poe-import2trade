@@ -1,6 +1,6 @@
 body {
   font-family: Arial, sans-serif;
-  padding: 0 20px;
+  padding: 0 12px;
   width: 300px;
   min-height: 525px;
   font-size: 14px;
@@ -41,6 +41,21 @@ button:hover {
 
 .checkbox {
   margin-bottom: 0.5rem;
+}
+
+fieldset .checkbox {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  column-gap: 4px;
+}
+
+fieldset .checkbox label {
+  margin: 0;
+}
+
+fieldset .checkbox input:disabled + label {
+  opacity: 0.55;
 }
 
 fieldset .checkbox:last-child {

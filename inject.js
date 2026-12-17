@@ -21,9 +21,9 @@ function applyTradeFilters({ itemClass, stats, clear }) {
 
   // Different IDs can share a label or differ only by a locality suffix.
   const byText = new Map();
-  for (const { id, humanText, weights } of stats) {
+  for (const { id, humanText, weights, countLabels } of stats) {
     if (id) continue;
-    for (const text of weights ? Object.keys(weights) : [humanText]) {
+    for (const text of countLabels ?? (weights ? Object.keys(weights) : [humanText])) {
       byText.set(text, []);
       if (text.includes("% reduced ")) byText.set(text.replace("% reduced ", "% increased "), []);
     }
@@ -34,7 +34,13 @@ function applyTradeFilters({ itemClass, stats, clear }) {
   }
 
   const matches = [];
-  for (const { id, humanText, weights, min, max } of stats) {
+  for (const { id, humanText, weights, countLabels, min, max } of stats) {
+    if (countLabels) {
+      const filters = countLabels.flatMap(text => byText.get(text).map(id => ({ id, value: {} })));
+      if (filters.length < min) return { error: "Not enough matching trade stats to limit affixes." };
+      matches.push({ type: "count", filters, value: { min, max } });
+      continue;
+    }
     if (id) {
       if (pseudoIds.has(id)) matches.push({ type: "and", filter: { id, value: { min, max } } });
       continue;
