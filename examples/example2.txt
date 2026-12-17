@@ -1,0 +1,24 @@
+Item Class: Gloves
+Rarity: Rare
+Doom Knuckle
+Gleaming Cuffs
+--------
+Armour: 147 (augmented)
+Energy Shield: 41 (augmented)
+--------
+Requires: Level 75, 52 Str, 52 Int
+--------
+Item Level: 76
+--------
+{ Prefix Modifier "Infused" (Tier: 4) — Armour, Energy Shield }
+56(56-67)% increased Armour and Energy Shield
+{ Prefix Modifier "Flaring" (Tier: 1) — Damage, Physical, Attack }
+Adds 16(12-19) to 25(22-32) Physical Damage to Attacks
+{ Desecrated Prefix Modifier "Athlete's" (Tier: 1) — Life }
++144(140-159) to maximum Life
+{ Suffix Modifier "of the Arid" (Tier: 3) — Mana, Physical, Attack }
+Leech 6.34(6-6.9)% of Physical Attack Damage as Mana
+{ Suffix Modifier "of Ruin" (Tier: 1) — Critical }
+30(30-34)% increased Critical Hit Chance
+{ Suffix Modifier "of the Tempest" (Tier: 4) — Elemental, Lightning, Resistance }
++30(26-30)% to Lightning Resistance

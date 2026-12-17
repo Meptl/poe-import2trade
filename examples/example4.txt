@@ -1,0 +1,28 @@
+Item Class: Body Armours
+Rarity: Rare
+Bramble Cloak
+Swiftstalker Coat
+--------
+Evasion Rating: 1067 (augmented)
+--------
+Requires: Level 65, 121 Dex
+--------
+Item Level: 65
+--------
+{ Implicit Modifier }
+22(30-20)% reduced Slowing Potency of Debuffs on You
+--------
+{ Prefix Modifier "Spectre's" (Tier: 6) — Evasion }
+45(43-55)% increased Evasion Rating
+{ Prefix Modifier "Adroit" (Tier: 3) — Evasion }
++220(208-234) to Evasion Rating
+{ Prefix Modifier "Fawn's" (Tier: 5) — Life, Evasion }
+14(14-20)% increased Evasion Rating
++18(11-19) to maximum Life
+{ Suffix Modifier "of the Walrus" (Tier: 4) — Elemental, Cold, Resistance }
++30(26-30)% to Cold Resistance
+{ Suffix Modifier "of the Cloud" (Tier: 8) — Elemental, Lightning, Resistance }
++6(6-10)% to Lightning Resistance
+{ Suffix Modifier "of Bending" (Tier: 5) — Evasion }
+Gain Deflection Rating equal to 12(12-14)% of Evasion Rating
+

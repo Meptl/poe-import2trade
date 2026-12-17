@@ -1,0 +1,40 @@
+Item Class: Two Hand Swords
+Rarity: Rare
+Rune Scalpel
+Greatsword
+--------
+Quality: +20% (augmented)
+Physical Damage: 259-606 (augmented)
+Lightning Damage: 13-250 (lightning)
+Critical Hit Chance: 12.30% (augmented)
+Attacks per Second: 1.24 (augmented)
+--------
+Requires: Level 73, 114 Str, 41 Dex
+--------
+Sockets: S S 
+--------
+Item Level: 79
+--------
+36% increased Physical Damage (rune)
+--------
+{ Implicit Modifier — Attack }
+25% increased Melee Strike Range with this weapon
+--------
+{ Fractured Prefix Modifier "Mercenary's" (Tier: 5) — Damage, Physical, Attack }
+43(35-44)% increased Physical Damage
++77(73-97) to Accuracy Rating
+{ Prefix Modifier "Electrocuting" (Tier: 2) — Damage, Elemental, Lightning, Attack }
+Adds 13(1-15) to 250(219-275) Lightning Damage
+{ Desecrated Prefix Modifier "Vicious" (Tier: 5) — Damage, Physical, Attack }
+87(85-109)% increased Physical Damage
+{ Suffix Modifier "of Unmaking" (Tier: 1) — Attack, Critical }
+64(57-66)% increased Critical Hit Chance
+{ Suffix Modifier "of the Goliath" (Tier: 3) — Attribute }
++26(25-27) to Strength
+{ Crafted Suffix Modifier "of Infamy" (Tier: 2) — Attack, Speed }
+24(23-25)% increased Attack Speed
+--------
+Fractured Item
+--------
+Note: ~b/o 300 divine
+

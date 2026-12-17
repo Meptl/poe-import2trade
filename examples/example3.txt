@@ -1,0 +1,29 @@
+Item Class: Gloves
+Rarity: Rare
+Dire Paw
+Signet Cuffs
+--------
+Armour: 84
+Energy Shield: 24
+--------
+Requires: Level 61, 42 Str, 42 Int
+--------
+Sockets: S 
+--------
+Item Level: 81
+--------
++18% to Lightning Resistance (rune)
+--------
+{ Prefix Modifier "Tempered" (Tier: 2) — Damage, Physical, Attack }
+Adds 15(10-15) to 19(18-26) Physical Damage to Attacks
+{ Prefix Modifier "Shocking" (Tier: 3) — Damage, Elemental, Lightning, Attack }
+Adds 2(1-2) to 42(41-47) Lightning damage to Attacks
+{ Prefix Modifier "Scorching" (Tier: 4) — Damage, Elemental, Fire, Attack }
+Adds 15(11-16) to 24(21-26) Fire damage to Attacks
+{ Suffix Modifier "of Magma" (Tier: 2) — Elemental, Fire, Resistance }
++38(36-40)% to Fire Resistance
+{ Suffix Modifier "of the Sage" (Tier: 3) — Attribute }
++26(25-27) to Intelligence
+{ Suffix Modifier "of the Phantom" (Tier: 2) — Attribute }
++31(31-33) to Dexterity
+

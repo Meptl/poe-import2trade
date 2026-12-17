@@ -1,0 +1,24 @@
+Item Class: Rings
+Rarity: Rare
+Rage Grasp
+Prismatic Ring
+--------
+Requires: Level 43
+--------
+Item Level: 56
+--------
+{ Implicit Modifier — Elemental, Fire, Cold, Lightning, Resistance }
++9(7-10)% to all Elemental Resistances
+--------
+{ Prefix Modifier "Vaporous" (Tier: 3) — Evasion }
++146(142-174) to Evasion Rating
+{ Prefix Modifier "Honed" (Tier: 6) — Damage, Physical, Attack }
+Adds 4(4-6) to 10(8-11) Physical Damage to Attacks
+{ Prefix Modifier "Snapping" (Tier: 7) — Damage, Elemental, Lightning, Attack }
+Adds 1 to 17(16-22) Lightning damage to Attacks
+{ Suffix Modifier "of the Prodigy" (Tier: 6) — Attribute }
++13(13-16) to Intelligence
+{ Suffix Modifier "of Variegation" (Tier: 2) — Elemental, Fire, Cold, Lightning, Resistance }
++14(12-14)% to all Elemental Resistances
+{ Suffix Modifier "of the Thunderhead" (Tier: 5) — Elemental, Lightning, Resistance }
++23(21-25)% to Lightning Resistance

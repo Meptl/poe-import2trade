@@ -1,0 +1,24 @@
+Item Class: Wands
+Rarity: Rare
+Oblivion Charm
+Volatile Wand
+--------
+Requires: Level 48, 20 (augmented) Int
+--------
+Sockets: S 
+--------
+Item Level: 67
+--------
+Grants Skill: Level 14 Volatile Dead
+--------
+{ Prefix Modifier "Warlock's" (Tier: 4) }
+18(16-18)% more Spell Damage
++29(29-33) to maximum Mana
+{ Prefix Modifier "Sorceror's" (Tier: 1) — Caster, Gem }
++3 to Level of all Spell Skills
+{ Suffix Modifier "of the Philosopher" (Tier: 4) — Attribute }
++21(21-24) to Intelligence
+{ Suffix Modifier "of Elation" (Tier: 4) — Mana }
+32(30-39)% increased Mana Regeneration Rate
+{ Suffix Modifier "of the Proficient" (Tier: 1) }
+35% reduced Attribute Requirements
