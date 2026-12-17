@@ -179,7 +179,7 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
       if (inAffix) affix++;
       continue;
     }
-    if (!inAffix || !line) continue;
+    if (!inAffix || !line || line.endsWith("(rune)")) continue;
 
     const cleaned = line.replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "");
     const humanText = cleaned.replace(/[+-]?\d+(?:\.\d+)?/g, "#");
@@ -200,7 +200,12 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
     } else if (resists && value !== null && Object.hasOwn(pseudoGroups.resists.multipliers, humanText)) {
       addToGroup(pseudoGroups.resists, value * pseudoGroups.resists.multipliers[humanText], limitResists);
     } else {
-      stats.push({ humanText, value });
+      const existing = stats.find(stat => stat.humanText === humanText);
+      if (existing) {
+        if (value !== null) existing.value += value;
+      } else {
+        stats.push({ humanText, value });
+      }
     }
   }
 
