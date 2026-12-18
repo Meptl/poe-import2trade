@@ -157,6 +157,7 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
   const stats = [];
   const sums = new Map();
   let inAffix = false;
+  let inImplicit = false;
   let affix = 0;
 
   function addToGroup(group, value, limit) {
@@ -176,15 +177,16 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
   for (const line of lines) {
     if (line === "--------" || line.startsWith("{")) {
       inAffix = /^\{\s+(?:[\w-]+\s+)*(?:Prefix|Suffix)\s+Modifier\b/.test(line);
+      inImplicit = /^\{\s+(?:[\w-]+\s+)*Implicit\s+Modifier\b/.test(line);
       if (inAffix) affix++;
       continue;
     }
-    if (!inAffix || !line || line.endsWith("(rune)")) continue;
+    if ((!inAffix && !inImplicit) || !line || line.endsWith("(rune)")) continue;
 
     const cleaned = line.replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "");
     const humanText = cleaned.replace(/[+-]?\d+(?:\.\d+)?/g, "#");
     const range = cleaned.match(/(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)/);
-    const label = attacks && range && addedDamageLabels.get(humanText.toLowerCase());
+    const label = inAffix && attacks && range && addedDamageLabels.get(humanText.toLowerCase());
     const weights = label && (Object.hasOwn(attackWeights, label) ? attackWeights : localWeights);
     if (weights) {
       const average = (Number(range[1]) + Number(range[2])) / 2;
@@ -196,10 +198,10 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
     const value = range ? Math.floor((Number(range[1]) + Number(range[2])) / 2)
       : number ? Number(number[0]) : null;
     if (attributes && value !== null && Object.hasOwn(pseudoGroups.attributes.multipliers, humanText)) {
-      addToGroup(pseudoGroups.attributes, value * pseudoGroups.attributes.multipliers[humanText], limitAttributes);
+      addToGroup(pseudoGroups.attributes, value * pseudoGroups.attributes.multipliers[humanText], inAffix && limitAttributes);
     } else if (resists && value !== null && Object.hasOwn(pseudoGroups.resists.multipliers, humanText)) {
-      addToGroup(pseudoGroups.resists, value * pseudoGroups.resists.multipliers[humanText], limitResists);
-    } else {
+      addToGroup(pseudoGroups.resists, value * pseudoGroups.resists.multipliers[humanText], inAffix && limitResists);
+    } else if (inAffix) {
       const existing = stats.find(stat => stat.humanText === humanText);
       if (existing) {
         if (value !== null) existing.value += value;
