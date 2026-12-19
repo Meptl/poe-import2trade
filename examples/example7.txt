@@ -1,0 +1,31 @@
+Item Class: Two Hand Swords
+Rarity: Rare
+Skull Bite
+Greatsword
+--------
+Physical Damage: 146-342 (augmented)
+Lightning Damage: 9-261 (lightning)
+Critical Hit Chance: 12.37% (augmented)
+Attacks per Second: 1.23 (augmented)
+--------
+Requires: Level 73, 79 (augmented) Str, 28 (augmented) Dex
+--------
+Item Level: 79
+--------
+{ Implicit Modifier — Attack }
+25% increased Melee Strike Range with this weapon
+--------
+{ Prefix Modifier "Electrocuting" (Tier: 2) — Damage, Elemental, Lightning, Attack }
+Adds 9(1-15) to 261(219-275) Lightning Damage
+{ Prefix Modifier "Mercenary's" (Tier: 5) — Damage, Physical, Attack }
+36(35-44)% increased Physical Damage
++88(73-97) to Accuracy Rating
+{ Desecrated Prefix Modifier "Heavy" (Tier: 8) — Damage, Physical, Attack }
+44(40-49)% increased Physical Damage
+{ Suffix Modifier "of Unmaking" (Tier: 1) — Attack, Critical }
+65(57-66)% increased Critical Hit Chance
+{ Suffix Modifier "of the Skilled" (Tier: 2) }
+30% reduced Attribute Requirements
+{ Crafted Suffix Modifier "of Infamy" (Tier: 2) — Attack, Speed }
+23(23-25)% increased Attack Speed
+

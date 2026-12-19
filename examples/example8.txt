@@ -1,0 +1,34 @@
+Item Class: One Hand Swords
+Rarity: Unique
+Benevolence
+Commander Sword
+--------
+Physical Damage: 40-54
+Chaos Damage: 117-306 (chaos)
+Critical Hit Chance: 15.98% (augmented)
+Attacks per Second: 1.45
+--------
+Requires: Level 54, 132 (augmented) Str, 186 (augmented) Dex
+--------
+Item Level: 79
+--------
+{ Implicit Modifier }
+Rallies for 10(10-12)% of Weapon Damage
+--------
+Grants Skill: Level 18 Tear Through Reality
+--------
+{ Unique Modifier — Attack, Critical }
++10.98(10-15)% to Critical Hit Chance
+{ Unique Modifier — Damage, Chaos, Attack }
+Adds 117(73-157) to 306(271-367) Chaos damage
+{ Unique Modifier — Damage, Elemental, Fire, Ailment }
+262(200-300)% increased Magnitude of Ignite inflicted with this weapon
+{ Unique Modifier }
+Chaos Incarnate — Unscalable Value
+--------
+The Keepers fashioned for their master
+a symbol of their unerring devotion.
+The Dreamer took the blade in hand,
+and rent a hole in reality itself.
+--------
+Note: ~b/o 55 chaos

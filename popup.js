@@ -90,7 +90,7 @@ document.addEventListener("DOMContentLoaded", () => {
       minBuffer: minBufferInput.valueAsNumber || 0,
       maxBuffer: maxBufferInput.valueAsNumber || 0,
     });
-    if (!stats.length) return showError("Paste advanced item text with Prefix Modifier or Suffix Modifier headers.");
+    if (!stats.length) return showError("Paste advanced item text with Prefix, Suffix, or Unique Modifier headers.");
 
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -176,14 +176,16 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
 
   for (const line of lines) {
     if (line === "--------" || line.startsWith("{")) {
-      inAffix = /^\{\s+(?:[\w-]+\s+)*(?:Prefix|Suffix)\s+Modifier\b/.test(line);
+      inAffix = /^\{\s+(?:[\w-]+\s+)*(?:Prefix|Suffix|Unique)\s+Modifier\b/.test(line);
       inImplicit = /^\{\s+(?:[\w-]+\s+)*Implicit\s+Modifier\b/.test(line);
       if (inAffix) affix++;
       continue;
     }
     if ((!inAffix && !inImplicit) || !line || line.endsWith("(rune)")) continue;
 
-    const cleaned = line.replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "");
+    const cleaned = line
+      .replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "")
+      .replace(/\s+—\s+Unscalable Value$/, "");
     const humanText = cleaned.replace(/[+-]?\d+(?:\.\d+)?/g, "#");
     const range = cleaned.match(/(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)/);
     const label = inAffix && attacks && range && addedDamageLabels.get(humanText.toLowerCase());
