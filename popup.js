@@ -118,31 +118,23 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-const pseudoGroups = {
-  attributes: {
-    id: "pseudo.pseudo_total_attributes",
-    multipliers: {
-      "# to Strength": 1,
-      "# to Dexterity": 1,
-      "# to Intelligence": 1,
-      "# to Strength and Dexterity": 2,
-      "# to Strength and Intelligence": 2,
-      "# to Dexterity and Intelligence": 2,
-      "# to all Attributes": 3,
-    },
-  },
-  resists: {
-    id: "pseudo.pseudo_total_elemental_resistance",
-    multipliers: {
-      "#% to Fire Resistance": 1,
-      "#% to Cold Resistance": 1,
-      "#% to Lightning Resistance": 1,
-      "#% to Fire and Cold Resistances": 2,
-      "#% to Fire and Lightning Resistances": 2,
-      "#% to Cold and Lightning Resistances": 2,
-      "#% to all Elemental Resistances": 3,
-    },
-  },
+const attributeWeights = {
+  "# to Strength": 1,
+  "# to Dexterity": 1,
+  "# to Intelligence": 1,
+  "# to Strength and Dexterity": 2,
+  "# to Strength and Intelligence": 2,
+  "# to Dexterity and Intelligence": 2,
+  "# to all Attributes": 3,
+};
+const resistanceWeights = {
+  "#% to Fire Resistance": 1,
+  "#% to Cold Resistance": 1,
+  "#% to Lightning Resistance": 1,
+  "#% to Fire and Cold Resistances": 2,
+  "#% to Fire and Lightning Resistances": 2,
+  "#% to Cold and Lightning Resistances": 2,
+  "#% to all Elemental Resistances": 3,
 };
 
 const addedDamageLabels = new Map();
@@ -157,7 +149,6 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
   const stats = [];
   const sums = new Map();
   let inAffix = false;
-  let inImplicit = false;
   let affix = 0;
 
   function addToGroup(group, value, limit) {
@@ -177,18 +168,17 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
   for (const line of lines) {
     if (line === "--------" || line.startsWith("{")) {
       inAffix = /^\{\s+(?:[\w-]+\s+)*(?:Prefix|Suffix|Unique)\s+Modifier\b/.test(line);
-      inImplicit = /^\{\s+(?:[\w-]+\s+)*Implicit\s+Modifier\b/.test(line);
       if (inAffix) affix++;
       continue;
     }
-    if ((!inAffix && !inImplicit) || !line || line.endsWith("(rune)")) continue;
+    if (!inAffix || !line || line.endsWith("(rune)")) continue;
 
     const cleaned = line
       .replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "")
       .replace(/\s+—\s+Unscalable Value$/, "");
     const humanText = cleaned.replace(/[+-]?\d+(?:\.\d+)?/g, "#");
     const range = cleaned.match(/(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)/);
-    const label = inAffix && attacks && range && addedDamageLabels.get(humanText.toLowerCase());
+    const label = attacks && range && addedDamageLabels.get(humanText.toLowerCase());
     const weights = label && (Object.hasOwn(attackWeights, label) ? attackWeights : localWeights);
     if (weights) {
       const average = (Number(range[1]) + Number(range[2])) / 2;
@@ -199,11 +189,11 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
     const number = cleaned.match(/[+-]?\d+(?:\.\d+)?/);
     const value = range ? Math.floor((Number(range[1]) + Number(range[2])) / 2)
       : number ? Number(number[0]) : null;
-    if (attributes && value !== null && Object.hasOwn(pseudoGroups.attributes.multipliers, humanText)) {
-      addToGroup(pseudoGroups.attributes, value * pseudoGroups.attributes.multipliers[humanText], inAffix && limitAttributes);
-    } else if (resists && value !== null && Object.hasOwn(pseudoGroups.resists.multipliers, humanText)) {
-      addToGroup(pseudoGroups.resists, value * pseudoGroups.resists.multipliers[humanText], inAffix && limitResists);
-    } else if (inAffix) {
+    if (attributes && value !== null && Object.hasOwn(attributeWeights, humanText)) {
+      addToGroup(attributeWeights, value * attributeWeights[humanText], limitAttributes);
+    } else if (resists && value !== null && Object.hasOwn(resistanceWeights, humanText)) {
+      addToGroup(resistanceWeights, value * resistanceWeights[humanText], limitResists);
+    } else {
       const existing = stats.find(stat => stat.humanText === humanText);
       if (existing) {
         if (value !== null) existing.value += value;
@@ -213,10 +203,10 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
     }
   }
 
-  for (const [group, { value, count }] of sums) {
-    stats.push(group.id ? { id: group.id, value } : { weights: group, value });
+  for (const [weights, { value, count }] of sums) {
+    stats.push({ weights, value });
     if (count) {
-      stats.push({ countLabels: Object.keys(group.multipliers ?? group), min: count, max: count, value: null });
+      stats.push({ countLabels: Object.keys(weights), min: count, max: count, value: null });
     }
   }
   const filters = stats.map(({ value, ...stat }) => {

@@ -4,7 +4,6 @@ function applyTradeFilters({ itemClass, stats, clear }) {
   const store = provides?.store;
   const data = provides?.static_;
   const entries = data?.knownStats?.find(group => group.id === "explicit")?.entries;
-  const pseudoIds = new Set(data?.knownStats?.find(group => group.id === "pseudo")?.entries?.map(({ id }) => id));
   const categories = data?.propertyFilters?.find(group => group.id === "type_filters")
     ?.filters.find(filter => filter.id === "category")?.option.options;
   if (!store || !entries?.length || !categories?.length) {
@@ -21,8 +20,7 @@ function applyTradeFilters({ itemClass, stats, clear }) {
 
   // Different IDs can share a label or differ only by a locality suffix.
   const byText = new Map();
-  for (const { id, humanText, weights, countLabels } of stats) {
-    if (id) continue;
+  for (const { humanText, weights, countLabels } of stats) {
     for (const text of countLabels ?? (weights ? Object.keys(weights) : [humanText])) {
       byText.set(text, []);
       if (text.includes("% reduced ")) byText.set(text.replace("% reduced ", "% increased "), []);
@@ -34,15 +32,11 @@ function applyTradeFilters({ itemClass, stats, clear }) {
   }
 
   const matches = [];
-  for (const { id, humanText, weights, countLabels, min, max } of stats) {
+  for (const { humanText, weights, countLabels, min, max } of stats) {
     if (countLabels) {
       const filters = countLabels.flatMap(text => byText.get(text).map(id => ({ id, value: {} })));
       if (filters.length < min) return { error: "Not enough matching trade stats to limit affixes." };
       matches.push({ type: "count", filters, value: { min, max } });
-      continue;
-    }
-    if (id) {
-      if (pseudoIds.has(id)) matches.push({ type: "and", filter: { id, value: { min, max } } });
       continue;
     }
     if (weights) {
@@ -68,7 +62,7 @@ function applyTradeFilters({ itemClass, stats, clear }) {
       matches.push({ type: "count", filters, value: { min: 1 } });
     }
   }
-  if (!matches.length) return { error: "No matching stats found on PoE 2 Trade." };
+  if (!matches.length) return { error: "No matching explicit stats found on PoE 2 Trade." };
 
   if (clear) store.commit("clearSearchForm");
   if (category) {
