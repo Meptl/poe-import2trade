@@ -116,7 +116,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (stats.length) parts.push(`${applied} of ${stats.length} stats`);
       for (const item of equipment) {
         if (appliedEquipmentSet.has(item.id)) {
-          parts.push(`${item.label} (${item.min}${item.max != null ? `-${item.max}` : "+"})`);
+          const range = item.min != null
+            ? `${item.min}${item.max != null ? `-${item.max}` : "+"}`
+            : item.max != null ? `<=${item.max}` : "any";
+          parts.push(`${item.label} (${range})`);
         }
       }
       status.textContent = `Applied ${parts.join(", ")}.`;
@@ -303,10 +306,11 @@ function rangeAboveBase(total, base, minBuffer, maxBuffer, decimals) {
   // Apply variance only to values gained above the item's unmodified 20%-quality base.
   const floorBase = total >= base ? base : 0;
   const delta = total - floorBase;
-  const rawMin = Math.max(0, floorBase + delta * (1 - minBuffer / 100));
-  const filter = {
-    min: decimals ? Number(rawMin.toFixed(decimals)) : Math.floor(rawMin + 1e-9),
-  };
+  const filter = {};
+  if (minBuffer < 100) {
+    const rawMin = Math.max(0, floorBase + delta * (1 - minBuffer / 100));
+    filter.min = decimals ? Number(rawMin.toFixed(decimals)) : Math.floor(rawMin + 1e-9);
+  }
   if (maxBuffer > 0) {
     const rawMax = floorBase + delta * (1 + maxBuffer / 100);
     filter.max = decimals ? Number(rawMax.toFixed(decimals)) : Math.ceil(rawMax - 1e-9);
@@ -457,7 +461,7 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
       if (isLocal) return Number(adjusted.toFixed(3));
       return stat.weights !== attackWeights && Number.isInteger(value) ? Math.round(adjusted) : Number(adjusted.toFixed(2));
     };
-    stat.min = adjust(-minBuffer);
+    if (minBuffer < 100) stat.min = adjust(-minBuffer);
     if (maxBuffer > 0) stat.max = adjust(maxBuffer);
     return stat;
   });

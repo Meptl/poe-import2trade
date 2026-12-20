@@ -47,14 +47,14 @@
     <fieldset>
       <legend>
         Search Range
-        <span data-tooltip="Adjusts the search range, good for price checks. For example, +10 to Strength with a 20% Min and 30% Max becomes a stat filter for 8 to 13. If Max is 0, there will be no upper limit.">❔</span>
+        <span data-tooltip="Adjusts the search range, good for price checks. For example, +10 to Strength with a 20% Min and 30% Max becomes a stat filter for 8 to 13. If Min is 100, there will be no lower limit; if Max is 0, there will be no upper limit.">❔</span>
       </legend>
       <div class="range-container">
         <div class="range-input">
           <label for="minBufferRange">Min Variance</label>
           <div>
             <input type="range" id="minBufferRange" min="0" max="100" value="0" class="rtl">
-            <input type="number" id="minBufferInput" min="0" max="110" value="0">
+            <input type="number" id="minBufferInput" min="0" max="100" value="0">
             <span>%</span>
           </div>
         </div>

@@ -65,10 +65,10 @@ function applyTradeFilters({ itemClass, stats, equipment = [], clear }) {
 
     let ids = byText.get(humanText);
     let value = { min, max };
-    if (!ids.length && min != null && humanText.includes("% reduced ")) {
+    if (!ids.length && humanText.includes("% reduced ")) {
       // Trade expresses reductions as negative increases: at least 35% reduced means max -35.
       ids = byText.get(humanText.replace("% reduced ", "% increased "));
-      value = { min: max == null ? undefined : -max, max: -min };
+      value = { min: max == null ? undefined : -max, max: min == null ? undefined : -min };
     }
     if (ids.length === 1) {
       const filter = { id: ids[0], value };
