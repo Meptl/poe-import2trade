@@ -43,6 +43,15 @@ button:hover {
   margin-bottom: 0.5rem;
 }
 
+.option-checkbox {
+  margin-top: 1rem;
+  margin-bottom: 0;
+}
+
+.option-checkbox [data-tooltip]::after {
+  max-width: 220px;
+}
+
 fieldset .checkbox {
   display: grid;
   grid-template-columns: auto 1fr auto auto;

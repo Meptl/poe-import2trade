@@ -10,3 +10,5 @@
 | [example6.txt](./example6.txt) | All resist implicit and explicit |
 | [example7.txt](./example7.txt) | Reduced attribute required (Trade site uses increase)|
 | [example8.txt](./example8.txt) | Unique with flavor text|
+| [example9.txt](./example9.txt) | Weapon DPS scaling across quality levels |
+| [example10.txt](./example10.txt) | Focus with Energy Shield |

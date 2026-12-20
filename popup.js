@@ -8,6 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const genericAttributesCheckbox = document.getElementById("genericAttributes");
   const genericElementalResistsCheckbox = document.getElementById("genericElementalResists");
   const genericElementalAttacksCheckbox = document.getElementById("genericElementalAttacks");
+  const searchDpsArmourCheckbox = document.getElementById("searchDpsArmour");
   const checkboxes = [...form.querySelectorAll('input[type="checkbox"]')];
   const syncLimits = () => {
     form.elements.limitAttributes.disabled = !genericAttributesCheckbox.checked;
@@ -80,17 +81,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const text = itemText.value.trim();
     if (!text) return showError("Please paste the item text.");
 
-    const { itemClass, stats } = parseItem(text, {
+    const { itemClass, stats, equipment } = parseItem(text, {
       attributes: genericAttributesCheckbox.checked,
       resists: genericElementalResistsCheckbox.checked,
       attacks: genericElementalAttacksCheckbox.checked,
       limitAttributes: form.elements.limitAttributes.checked,
       limitResists: form.elements.limitResists.checked,
       limitAttacks: form.elements.limitAttacks.checked,
+      searchDpsArmour: searchDpsArmourCheckbox.checked,
       minBuffer: minBufferInput.valueAsNumber || 0,
       maxBuffer: maxBufferInput.valueAsNumber || 0,
     });
-    if (!stats.length) return showError("Paste advanced item text with Prefix, Suffix, or Unique Modifier headers.");
+    if (!stats.length && !equipment.length) return showError("Paste advanced item text with Prefix, Suffix, or Unique Modifier headers.");
 
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -102,16 +104,25 @@ document.addEventListener("DOMContentLoaded", () => {
         target: { tabId: tab.id },
         world: "MAIN",
         func: applyTradeFilters,
-        args: [{ itemClass, stats, clear: clearCheckbox.checked }],
+        args: [{ itemClass, stats, equipment, clear: clearCheckbox.checked }],
       });
       const result = injection?.result;
       if (!result) return showError("Could not update the trade form. Reload the page and try again.");
       if (result.error) return showError(result.error);
 
-      const { applied, categoryMissing } = result;
-      status.textContent = `Applied ${applied} of ${stats.length} stats.`;
+      const { applied, equipmentApplied = [], categoryMissing } = result;
+      const appliedEquipmentSet = new Set(equipmentApplied);
+      const parts = [];
+      if (stats.length) parts.push(`${applied} of ${stats.length} stats`);
+      for (const item of equipment) {
+        if (appliedEquipmentSet.has(item.id)) {
+          parts.push(`${item.label} (${item.min}${item.max != null ? `-${item.max}` : "+"})`);
+        }
+      }
+      status.textContent = `Applied ${parts.join(", ")}.`;
       if (categoryMissing) status.textContent += ` Unknown item class: ${itemClass}.`;
-      status.style.color = applied === stats.length && !categoryMissing ? "green" : "darkorange";
+      const allApplied = applied === stats.length && equipmentApplied.length === equipment.length && !categoryMissing;
+      status.style.color = allApplied ? "green" : "darkorange";
     } catch (error) {
       showError(`Failed to set filters: ${error.message}`);
     }
@@ -142,7 +153,171 @@ for (const label of [...Object.keys(attackWeights), ...Object.keys(weaponWeightG
   addedDamageLabels.set(label.toLowerCase(), label);
 }
 
-function parseItem(text, { attributes, resists, attacks, limitAttributes, limitResists, limitAttacks, minBuffer, maxBuffer }) {
+function parseWeaponDps(lines) {
+  let section = 0;
+  let quality = 0;
+  let physAvg = 0;
+  let otherAvg = 0;
+  let aps = 0;
+  let localPhysPct = 0;
+  let localApsPct = 0;
+  let localFlatPhysAvg = 0;
+  let localFlatOtherAvg = 0;
+
+  for (const line of lines) {
+    if (line === "--------") {
+      section++;
+      continue;
+    }
+    if (section === 1) {
+      let match;
+      if ((match = line.match(/^Quality:\s*\+?(\d+)%/))) {
+        quality = Number(match[1]);
+      } else if ((match = line.match(/^Attacks per Second:\s*(\d+(?:\.\d+)?)/))) {
+        aps = Number(match[1]);
+      } else if ((match = line.match(/^Physical Damage:\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/))) {
+        physAvg += (Number(match[1]) + Number(match[2])) / 2;
+      } else if (/^(?:Fire|Cold|Lightning|Elemental|Chaos) Damage:/.test(line)) {
+        for (const [, min, max] of line.matchAll(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/g)) {
+          otherAvg += (Number(min) + Number(max)) / 2;
+        }
+      }
+      continue;
+    }
+    if (section > 1 && line && !line.startsWith("{")) {
+      const cleaned = line
+        .replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "")
+        .replace(/\s+(?:\((?:rune|enchant|implicit|fractured|crafted|desecrated)\)|—\s+Unscalable Value)$/g, "");
+      let match;
+      if ((match = cleaned.match(/^([+-]?\d+(?:\.\d+)?)% (increased|reduced) Physical Damage$/))) {
+        localPhysPct += (match[2] === "reduced" ? -1 : 1) * Number(match[1]);
+      } else if ((match = cleaned.match(/^([+-]?\d+(?:\.\d+)?)% (increased|reduced) Attack Speed$/))) {
+        localApsPct += (match[2] === "reduced" ? -1 : 1) * Number(match[1]);
+      } else if ((match = cleaned.match(/^Adds (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) Physical [Dd]amage$/))) {
+        localFlatPhysAvg += (Number(match[1]) + Number(match[2])) / 2;
+      } else if ((match = cleaned.match(/^Adds (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) (?:Fire|Cold|Lightning|Chaos) [Dd]amage$/))) {
+        localFlatOtherAvg += (Number(match[1]) + Number(match[2])) / 2;
+      }
+    }
+  }
+
+  if (!aps || (!physAvg && !otherAvg)) return null;
+  // Normalize physical damage to at least 20% quality (weapons scale phys multiplicatively by quality).
+  const targetQuality = Math.max(20, quality);
+  const totalDps = (physAvg * (1 + targetQuality / 100) / (1 + quality / 100) + otherAvg) * aps;
+
+  // Back-calculate unmodified 20%-quality base weapon DPS from local modifiers.
+  const physMult = 1 + localPhysPct / 100;
+  const apsMult = 1 + localApsPct / 100;
+  const basePhysAvg = physMult > 0 ? Math.max(0, physAvg / (1 + quality / 100) / physMult - localFlatPhysAvg) : 0;
+  const baseOtherAvg = Math.max(0, otherAvg - localFlatOtherAvg);
+  const baseAps = apsMult > 0 ? aps / apsMult : aps;
+  const baseDps = (basePhysAvg * 1.2 + baseOtherAvg) * baseAps;
+
+  return { totalDps, baseDps };
+}
+
+const defenseFilters = [
+  { id: "ar", label: "Armour" },
+  { id: "ev", label: "Evasion" },
+  { id: "es", label: "Energy Shield" },
+];
+
+function parseArmourDefenses(lines) {
+  let section = 0;
+  let quality = 0;
+  const current = { ar: 0, ev: 0, es: 0 };
+  const localPct = { ar: 0, ev: 0, es: 0 };
+  const localFlat = { ar: 0, ev: 0, es: 0 };
+
+  for (const line of lines) {
+    if (line === "--------") {
+      section++;
+      continue;
+    }
+    if (section === 1) {
+      let match;
+      if ((match = line.match(/^Quality:\s*\+?(\d+)%/))) {
+        quality = Number(match[1]);
+      } else if ((match = line.match(/^Armour:\s*(\d+)/))) {
+        current.ar = Number(match[1]);
+      } else if ((match = line.match(/^Evasion Rating:\s*(\d+)/))) {
+        current.ev = Number(match[1]);
+      } else if ((match = line.match(/^Energy Shield:\s*(\d+)/))) {
+        current.es = Number(match[1]);
+      }
+      continue;
+    }
+    if (section > 1 && line && !line.startsWith("{")) {
+      const cleaned = line
+        .replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "")
+        .replace(/\s+(?:\((?:rune|enchant|implicit|fractured|crafted|desecrated)\)|—\s+Unscalable Value)$/g, "");
+      let match;
+      if ((match = cleaned.match(/^([+-]?\d+(?:\.\d+)?)% (increased|reduced) (Armour|Evasion(?: Rating)?|Energy Shield|Armour and Evasion(?: Rating)?|Armour and Energy Shield|Evasion(?: Rating)? and Energy Shield|Armour, Evasion(?: Rating)? and Energy Shield)$/))) {
+        const pct = (match[2] === "reduced" ? -1 : 1) * Number(match[1]);
+        const target = match[3];
+        if (target.includes("Armour")) localPct.ar += pct;
+        if (target.includes("Evasion")) localPct.ev += pct;
+        if (target.includes("Energy Shield")) localPct.es += pct;
+      } else if ((match = cleaned.match(/^([+-]?\d+(?:\.\d+)?) to Armour$/))) {
+        localFlat.ar += Number(match[1]);
+      } else if ((match = cleaned.match(/^([+-]?\d+(?:\.\d+)?) to Evasion Rating$/))) {
+        localFlat.ev += Number(match[1]);
+      } else if ((match = cleaned.match(/^([+-]?\d+(?:\.\d+)?) to maximum Energy Shield$/))) {
+        localFlat.es += Number(match[1]);
+      }
+    }
+  }
+
+  const results = [];
+  const qualMult = 1 + quality / 100;
+  for (const { id, label } of defenseFilters) {
+    if (!current[id]) continue;
+    // Normalize defences to at least 20% quality (armour scales multiplicatively by quality).
+    const total = quality >= 20 ? current[id] : current[id] * 1.2 / qualMult;
+    const mult = 1 + localPct[id] / 100;
+    const baseRaw = mult > 0 ? Math.max(0, current[id] / qualMult / mult - localFlat[id]) : 0;
+    const base = baseRaw * 1.2;
+    results.push({ id, label, total, base });
+  }
+  return results;
+}
+
+function rangeAboveBase(total, base, minBuffer, maxBuffer, decimals) {
+  // Apply variance only to values gained above the item's unmodified 20%-quality base.
+  const floorBase = total >= base ? base : 0;
+  const delta = total - floorBase;
+  const rawMin = Math.max(0, floorBase + delta * (1 - minBuffer / 100));
+  const filter = {
+    min: decimals ? Number(rawMin.toFixed(decimals)) : Math.floor(rawMin + 1e-9),
+  };
+  if (maxBuffer > 0) {
+    const rawMax = floorBase + delta * (1 + maxBuffer / 100);
+    filter.max = decimals ? Number(rawMax.toFixed(decimals)) : Math.ceil(rawMax - 1e-9);
+  }
+  return filter;
+}
+
+const dpsAffixPattern = /^(?:#% (?:increased|reduced) (?:Physical Damage|Attack Speed)|Adds # to # (?:Physical|Fire|Cold|Lightning|Chaos) [Dd]amage)$/;
+const armourPctPattern = /^#% (?:increased|reduced) (Armour|Evasion(?: Rating)?|Energy Shield|Armour and Evasion(?: Rating)?|Armour and Energy Shield|Evasion(?: Rating)? and Energy Shield|Armour, Evasion(?: Rating)? and Energy Shield)$/;
+const armourFlatIds = {
+  "# to Armour": "ar",
+  "# to Evasion Rating": "ev",
+  "# to maximum Energy Shield": "es",
+};
+
+function isArmourAffix(humanText, armourIds) {
+  if (!armourIds.size) return false;
+  if (Object.hasOwn(armourFlatIds, humanText)) return armourIds.has(armourFlatIds[humanText]);
+  const match = humanText.match(armourPctPattern);
+  if (!match) return false;
+  const target = match[1];
+  return (target.includes("Armour") && armourIds.has("ar"))
+    || (target.includes("Evasion") && armourIds.has("ev"))
+    || (target.includes("Energy Shield") && armourIds.has("es"));
+}
+
+function parseItem(text, { attributes, resists, attacks, limitAttributes, limitResists, limitAttacks, searchDpsArmour, minBuffer, maxBuffer }) {
   const lines = text.split("\n").map(line => line.trim());
   const itemClass = lines[0].match(/^Item Class:\s*(.+)$/)?.[1];
   const localWeights = weaponWeightGroups.find(group => group.classes.includes(itemClass))?.weights;
@@ -203,13 +378,42 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
     }
   }
 
+  const equipment = [];
+  let hasDps = false;
+  const armourIds = new Set();
+  if (searchDpsArmour) {
+    const weaponDps = parseWeaponDps(lines);
+    if (weaponDps !== null) {
+      hasDps = true;
+      equipment.push({
+        id: "dps",
+        label: "DPS",
+        ...rangeAboveBase(weaponDps.totalDps, weaponDps.baseDps, minBuffer, maxBuffer, 2),
+      });
+    }
+    for (const { id, label, total, base } of parseArmourDefenses(lines)) {
+      armourIds.add(id);
+      equipment.push({
+        id,
+        label,
+        ...rangeAboveBase(total, base, minBuffer, maxBuffer, 0),
+      });
+    }
+  }
+
   for (const [weights, { value, count }] of sums) {
-    stats.push({ weights, value });
+    const disabled = Boolean(hasDps && localWeights && weights === localWeights);
+    stats.push(disabled ? { weights, value, disabled: true } : { weights, value });
     if (count) {
-      stats.push({ countLabels: Object.keys(weights), min: count, max: count, value: null });
+      stats.push(disabled
+        ? { countLabels: Object.keys(weights), min: count, max: count, value: null, disabled: true }
+        : { countLabels: Object.keys(weights), min: count, max: count, value: null });
     }
   }
   const filters = stats.map(({ value, ...stat }) => {
+    if (stat.humanText && ((hasDps && dpsAffixPattern.test(stat.humanText)) || isArmourAffix(stat.humanText, armourIds))) {
+      stat.disabled = true;
+    }
     if (value === null) return stat;
     const isLocal = localWeights && stat.weights === localWeights;
     const adjust = percent => {
@@ -223,5 +427,5 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
     return stat;
   });
 
-  return { itemClass, stats: filters };
+  return { itemClass, stats: filters, equipment };
 }

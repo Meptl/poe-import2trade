@@ -1,0 +1,113 @@
+Item Class: Two Hand Maces
+Rarity: Rare
+Demon Mangler
+Pointed Maul
+--------
+Physical Damage: 81-124 (augmented)
+Fire Damage: 8-14 (fire)
+Critical Hit Chance: 6.50%
+Attacks per Second: 1.16 (augmented)
+--------
+Requires: Level 45, 80 Str
+--------
+Item Level: 51
+--------
+{ Prefix Modifier "Smouldering" (Tier: 9) — Damage, Elemental, Fire, Attack }
+Adds 8(5-9) to 14(9-15) Fire Damage
+{ Prefix Modifier "Squire's" (Tier: 8) — Damage, Physical, Attack }
+15(15-19)% increased Physical Damage
++18(16-20) to Accuracy Rating
+{ Prefix Modifier "Polished" (Tier: 7) — Damage, Physical, Attack }
+Adds 8(7-11) to 15(14-21) Physical Damage
+{ Suffix Modifier "of Skill" (Tier: 8) — Attack, Speed }
+5(5-7)% increased Attack Speed
+{ Suffix Modifier "of Dueling" (Tier: 4) — Attack }
++2 to Level of all Melee Skills
+{ Suffix Modifier "of the Lion" (Tier: 5) — Attribute }
++20(17-20) to Strength
+
+Physical Damage DPS: 118.90 (81-124)
+
+Fire Damage DPS: 12.76 (8-14)
+
+Total Elemental DPS: 12.76
+
+Total DPS: 131.66
+
+Item Class: Two Hand Maces
+Rarity: Rare
+Demon Mangler
+Pointed Maul
+--------
+Quality: +6% (augmented)
+Physical Damage: 85-132 (augmented)
+Fire Damage: 8-14 (fire)
+Critical Hit Chance: 6.50%
+Attacks per Second: 1.16 (augmented)
+--------
+Requires: Level 45, 80 Str
+--------
+Item Level: 51
+--------
+{ Prefix Modifier "Smouldering" (Tier: 9) — Damage, Elemental, Fire, Attack }
+Adds 8(5-9) to 14(9-15) Fire Damage
+{ Prefix Modifier "Squire's" (Tier: 8) — Damage, Physical, Attack }
+15(15-19)% increased Physical Damage
++18(16-20) to Accuracy Rating
+{ Prefix Modifier "Polished" (Tier: 7) — Damage, Physical, Attack }
+Adds 8(7-11) to 15(14-21) Physical Damage
+{ Suffix Modifier "of Skill" (Tier: 8) — Attack, Speed }
+5(5-7)% increased Attack Speed
+{ Suffix Modifier "of Dueling" (Tier: 4) — Attack }
++2 to Level of all Melee Skills
+{ Suffix Modifier "of the Lion" (Tier: 5) — Attribute }
++20(17-20) to Strength
+
+
+
+Physical Damage DPS: 125.86 (85-132)
+
+Fire Damage DPS: 12.76 (8-14)
+
+Total Elemental DPS: 12.76
+
+Total DPS: 138.62
+
+
+Item Class: Two Hand Maces
+Rarity: Rare
+Demon Mangler
+Pointed Maul
+--------
+Quality: +14% (augmented)
+Physical Damage: 92-142 (augmented)
+Fire Damage: 8-14 (fire)
+Critical Hit Chance: 6.50%
+Attacks per Second: 1.16 (augmented)
+--------
+Requires: Level 45, 80 Str
+--------
+Item Level: 51
+--------
+{ Prefix Modifier "Smouldering" (Tier: 9) — Damage, Elemental, Fire, Attack }
+Adds 8(5-9) to 14(9-15) Fire Damage
+{ Prefix Modifier "Squire's" (Tier: 8) — Damage, Physical, Attack }
+15(15-19)% increased Physical Damage
++18(16-20) to Accuracy Rating
+{ Prefix Modifier "Polished" (Tier: 7) — Damage, Physical, Attack }
+Adds 8(7-11) to 15(14-21) Physical Damage
+{ Suffix Modifier "of Skill" (Tier: 8) — Attack, Speed }
+5(5-7)% increased Attack Speed
+{ Suffix Modifier "of Dueling" (Tier: 4) — Attack }
++2 to Level of all Melee Skills
+{ Suffix Modifier "of the Lion" (Tier: 5) — Attribute }
++20(17-20) to Strength
+
+
+Physical Damage DPS: 135.72 (92-142)
+
+Fire Damage DPS: 12.76 (8-14)
+
+Total Elemental DPS: 12.76
+
+Total DPS: 148.48

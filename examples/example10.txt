@@ -1,0 +1,25 @@
+Item Class: Foci
+Rarity: Rare
+Honour Chant
+Tasalian Focus
+--------
+Energy Shield: 328 (augmented)
+--------
+Requires: Level 80, 115 (unmet) Int
+--------
+Sockets: S 
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Indomitable" (Tier: 2) — Energy Shield }
+83(80-91)% increased Energy Shield
+{ Prefix Modifier "Blue" (Tier: 1) — Mana }
++156(150-164) to maximum Mana
+{ Prefix Modifier "Incandescent" (Tier: 1) — Energy Shield }
++88(81-90) to maximum Energy Shield
+{ Suffix Modifier "of the Volcano" (Tier: 3) — Elemental, Fire, Resistance }
++32(31-35)% to Fire Resistance
+{ Suffix Modifier "of the Penguin" (Tier: 7) — Elemental, Cold, Resistance }
++15(11-15)% to Cold Resistance
+{ Suffix Modifier "of the Virtuoso" (Tier: 1) — Attribute }
++31(31-33) to Intelligence

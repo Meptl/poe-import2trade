@@ -1,11 +1,14 @@
 // Executed in the page's MAIN world by chrome.scripting; keep dependencies local.
-function applyTradeFilters({ itemClass, stats, clear }) {
+function applyTradeFilters({ itemClass, stats, equipment = [], clear }) {
   const provides = document.querySelector("#trade")?.__vue_app__?._context.provides;
   const store = provides?.store;
   const data = provides?.static_;
   const entries = data?.knownStats?.find(group => group.id === "explicit")?.entries;
   const categories = data?.propertyFilters?.find(group => group.id === "type_filters")
     ?.filters.find(filter => filter.id === "category")?.option.options;
+  const equipmentFilterIds = new Set(
+    data?.propertyFilters?.find(group => group.id === "equipment_filters")?.filters.map(filter => filter.id)
+  );
   if (!store || !entries?.length || !categories?.length) {
     return { error: "Trade filters are unavailable. Wait for the search page to load and try again." };
   }
@@ -31,12 +34,14 @@ function applyTradeFilters({ itemClass, stats, clear }) {
     byText.get(label)?.push(id);
   }
 
+  const appliedEquipment = equipment.filter(({ id }) => equipmentFilterIds.has(id));
   const matches = [];
-  for (const { humanText, weights, countLabels, min, max } of stats) {
+  for (const { humanText, weights, countLabels, min, max, disabled } of stats) {
+    const isDisabled = Boolean(disabled && appliedEquipment.length);
     if (countLabels) {
       const filters = countLabels.flatMap(text => byText.get(text).map(id => ({ id, value: {} })));
       if (filters.length < min) return { error: "Not enough matching trade stats to limit affixes." };
-      matches.push({ type: "count", filters, value: { min, max } });
+      matches.push({ type: "count", filters, value: { min, max }, disabled: isDisabled });
       continue;
     }
     if (weights) {
@@ -44,7 +49,7 @@ function applyTradeFilters({ itemClass, stats, clear }) {
       for (const [text, weight] of Object.entries(weights)) {
         for (const id of byText.get(text)) filters.push({ id, value: { weight } });
       }
-      if (filters.length) matches.push({ type: "weight", filters, value: { min, max } });
+      if (filters.length) matches.push({ type: "weight", filters, value: { min, max }, disabled: isDisabled });
       continue;
     }
 
@@ -56,13 +61,17 @@ function applyTradeFilters({ itemClass, stats, clear }) {
       value = { min: max == null ? undefined : -max, max: -min };
     }
     if (ids.length === 1) {
-      matches.push({ type: "and", filter: { id: ids[0], value } });
+      const filter = { id: ids[0], value };
+      if (isDisabled) filter.disabled = true;
+      matches.push({ type: "and", filter });
     } else if (ids.length > 1) {
       const filters = ids.map(id => ({ id, value: { ...value } }));
-      matches.push({ type: "count", filters, value: { min: 1 } });
+      matches.push({ type: "count", filters, value: { min: 1 }, disabled: isDisabled });
     }
   }
-  if (!matches.length) return { error: "No matching explicit stats found on PoE 2 Trade." };
+  if (!matches.length && !appliedEquipment.length) {
+    return { error: "No matching explicit stats found on PoE 2 Trade." };
+  }
 
   if (clear) store.commit("clearSearchForm");
   if (category) {
@@ -70,16 +79,28 @@ function applyTradeFilters({ itemClass, stats, clear }) {
       group: "type_filters", index: "category", value: { option: category.id },
     });
   }
-  for (const { type, filter, filters, value } of matches) {
+  for (const { id, min, max } of appliedEquipment) {
+    store.commit("setPropertyFilter", {
+      group: "equipment_filters", index: id, value: { min, max },
+    });
+  }
+  for (const { type, filter, filters, value, disabled } of matches) {
     if (type === "and") {
       store.commit("setStatFilter", { group: 0, value: filter });
     } else {
       const group = store.state.persistent.stats.length;
       store.commit("pushStatGroup", { type, filters });
       store.commit("setStatGroupValue", { group, value });
+      if (disabled) {
+        store.commit("setFilterGroupDisabled", { type: "stats", group, disable: true });
+      }
     }
   }
   store.commit("setSearchDirty");
   store.commit("showAdvancedSearch", true);
-  return { applied: matches.length, categoryMissing: Boolean(itemClass && !category) };
+  return {
+    applied: matches.length,
+    equipmentApplied: appliedEquipment.map(({ id }) => id),
+    categoryMissing: Boolean(itemClass && !category),
+  };
 }
