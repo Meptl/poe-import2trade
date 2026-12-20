@@ -10,9 +10,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const genericElementalAttacksCheckbox = document.getElementById("genericElementalAttacks");
   const searchDpsArmourCheckbox = document.getElementById("searchDpsArmour");
   const checkboxes = [...form.querySelectorAll('input[type="checkbox"]')];
-  const syncLimits = () => {
-    form.elements.limitAttributes.disabled = !genericAttributesCheckbox.checked;
-    form.elements.limitResists.disabled = !genericElementalResistsCheckbox.checked;
+  const syncOptions = () => {
+    const attrDisabled = !genericAttributesCheckbox.checked;
+    const resistDisabled = !genericElementalResistsCheckbox.checked;
+    form.elements.limitAttributes.disabled = attrDisabled;
+    form.elements.implicitAttributes.disabled = attrDisabled;
+    form.elements.limitResists.disabled = resistDisabled;
+    form.elements.implicitResists.disabled = resistDisabled;
     form.elements.limitAttacks.disabled = !genericElementalAttacksCheckbox.checked;
   };
 
@@ -48,7 +52,7 @@ document.addEventListener("DOMContentLoaded", () => {
     maxBufferInput.value = result.maxBuffer || 0;
     document.getElementById('maxBufferRange').value = result.maxBuffer || 0
     for (const input of checkboxes) input.checked = result[input.id] ?? false;
-    syncLimits();
+    syncOptions();
   });
 
   // Save form field changes to local storage
@@ -66,7 +70,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById('maxBufferRange').addEventListener("input", saveToLocalStorage)
   for (const input of checkboxes) {
     input.addEventListener("change", () => {
-      syncLimits();
+      syncOptions();
       saveToLocalStorage();
     });
   }
@@ -85,6 +89,8 @@ document.addEventListener("DOMContentLoaded", () => {
       attributes: genericAttributesCheckbox.checked,
       resists: genericElementalResistsCheckbox.checked,
       attacks: genericElementalAttacksCheckbox.checked,
+      implicitAttributes: form.elements.implicitAttributes.checked,
+      implicitResists: form.elements.implicitResists.checked,
       limitAttributes: form.elements.limitAttributes.checked,
       limitResists: form.elements.limitResists.checked,
       limitAttacks: form.elements.limitAttacks.checked,
@@ -132,17 +138,18 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
+const attributeWeights = {
+  "# to Strength": 1,
+  "# to Dexterity": 1,
+  "# to Intelligence": 1,
+  "# to Strength and Dexterity": 2,
+  "# to Strength and Intelligence": 2,
+  "# to Dexterity and Intelligence": 2,
+  "# to all Attributes": 3,
+};
 const attributePseudo = {
   id: "pseudo.pseudo_total_attributes",
-  multipliers: {
-    "# to Strength": 1,
-    "# to Dexterity": 1,
-    "# to Intelligence": 1,
-    "# to Strength and Dexterity": 2,
-    "# to Strength and Intelligence": 2,
-    "# to Dexterity and Intelligence": 2,
-    "# to all Attributes": 3,
-  },
+  multipliers: attributeWeights,
 };
 const resistanceWeights = {
   "#% to Fire Resistance": 1,
@@ -156,11 +163,19 @@ const resistanceWeights = {
   "#% to Lightning and Chaos Resistances": 1,
   "#% to all Elemental Resistances": 3,
 };
+const resistancePseudo = {
+  id: "pseudo.pseudo_total_elemental_resistance",
+  multipliers: resistanceWeights,
+};
 const chaosResistanceWeights = {
   "#% to Chaos Resistance": 1,
   "#% to Fire and Chaos Resistances": 1,
   "#% to Cold and Chaos Resistances": 1,
   "#% to Lightning and Chaos Resistances": 1,
+};
+const chaosResistancePseudo = {
+  id: "pseudo.pseudo_total_chaos_resistance",
+  multipliers: chaosResistanceWeights,
 };
 const resistanceCountLabels = [...new Set([
   ...Object.keys(resistanceWeights),
@@ -337,10 +352,13 @@ function isArmourAffix(humanText, armourIds) {
     || (target.includes("Energy Shield") && armourIds.has("es"));
 }
 
-function parseItem(text, { attributes, resists, attacks, limitAttributes, limitResists, limitAttacks, searchDpsArmour, minBuffer, maxBuffer }) {
+function parseItem(text, { attributes, resists, attacks, implicitAttributes, implicitResists, limitAttributes, limitResists, limitAttacks, searchDpsArmour, minBuffer, maxBuffer }) {
   const lines = text.split("\n").map(line => line.trim());
   const itemClass = lines[0].match(/^Item Class:\s*(.+)$/)?.[1];
   const localWeights = weaponWeightGroups.find(group => group.classes.includes(itemClass))?.weights;
+  const attributeGroup = implicitAttributes ? attributePseudo : attributeWeights;
+  const elementalResistGroup = implicitResists ? resistancePseudo : resistanceWeights;
+  const chaosResistGroup = implicitResists ? chaosResistancePseudo : chaosResistanceWeights;
   const stats = [];
   const sums = new Map();
   let inAffix = false;
@@ -388,19 +406,19 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
     const number = cleaned.match(/[+-]?\d+(?:\.\d+)?/);
     const value = range ? Math.floor((Number(range[1]) + Number(range[2])) / 2)
       : number ? Number(number[0]) : null;
-    if (attributes && value !== null && Object.hasOwn(attributePseudo.multipliers, humanText)) {
-      addToGroup(attributePseudo, value * attributePseudo.multipliers[humanText], inAffix && limitAttributes);
+    if ((inAffix || implicitAttributes) && attributes && value !== null && Object.hasOwn(attributeWeights, humanText)) {
+      addToGroup(attributeGroup, value * attributeWeights[humanText], inAffix && limitAttributes);
     } else if (
-      inAffix && resists && value !== null
+      (inAffix || implicitResists) && resists && value !== null
       && (Object.hasOwn(resistanceWeights, humanText) || Object.hasOwn(chaosResistanceWeights, humanText))
     ) {
       if (Object.hasOwn(resistanceWeights, humanText)) {
-        addToGroup(resistanceWeights, value * resistanceWeights[humanText], false);
+        addToGroup(elementalResistGroup, value * resistanceWeights[humanText], false);
       }
       if (Object.hasOwn(chaosResistanceWeights, humanText)) {
-        addToGroup(chaosResistanceWeights, value * chaosResistanceWeights[humanText], false);
+        addToGroup(chaosResistGroup, value * chaosResistanceWeights[humanText], false);
       }
-      if (limitResists && lastResistAffix !== affix) {
+      if (inAffix && limitResists && lastResistAffix !== affix) {
         resistAffixCount++;
         lastResistAffix = affix;
       }

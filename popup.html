@@ -9,6 +9,29 @@
 </head>
 
 <body>
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="icon-list-checks" viewBox="0 0 24 24">
+      <path d="M13 5h8" />
+      <path d="M13 12h8" />
+      <path d="M13 19h8" />
+      <path d="m3 17 2 2 4-4" />
+      <path d="m3 7 2 2 4-4" />
+    </symbol>
+    <symbol id="icon-boxes" viewBox="0 0 24 24">
+      <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z" />
+      <path d="m7 16.5-4.74-2.85" />
+      <path d="m7 16.5 5-3" />
+      <path d="M7 16.5v5.17" />
+      <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z" />
+      <path d="m17 16.5-5-3" />
+      <path d="m17 16.5 4.74-2.85" />
+      <path d="M17 16.5v5.17" />
+      <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z" />
+      <path d="M12 8 7.26 5.15" />
+      <path d="m12 8 4.74-2.85" />
+      <path d="M12 13.5V8" />
+    </symbol>
+  </svg>
   <h2>Set Stat Filters</h2>
   <form id="statForm">
     <label for="itemText">Paste Item Text:
@@ -23,20 +46,44 @@
       <div class="checkbox">
         <input type="checkbox" id="genericAttributes" name="genericAttributes" />
         <label for="genericAttributes">Attributes</label>
-        <input type="checkbox" id="limitAttributes" aria-label="Match count for Attributes" disabled />
-        <label for="limitAttributes">Match count</label>
+        <span class="icon-toggle">
+          <input type="checkbox" id="limitAttributes" aria-label="Match count for Attributes" disabled />
+          <label for="limitAttributes" class="icon-label" data-tooltip="Match count">
+            <svg class="icon" aria-hidden="true"><use href="#icon-list-checks" /></svg>
+          </label>
+        </span>
+        <span class="icon-toggle">
+          <input type="checkbox" id="implicitAttributes" aria-label="Include implicits for Attributes" disabled />
+          <label for="implicitAttributes" class="icon-label" data-tooltip="Include implicits">
+            <svg class="icon" aria-hidden="true"><use href="#icon-boxes" /></svg>
+          </label>
+        </span>
       </div>
       <div class="checkbox">
         <input type="checkbox" id="genericElementalResists" name="genericElementalResists" />
         <label for="genericElementalResists">Elemental Resists</label>
-        <input type="checkbox" id="limitResists" aria-label="Match count for Elemental Resists" disabled />
-        <label for="limitResists">Match count</label>
+        <span class="icon-toggle">
+          <input type="checkbox" id="limitResists" aria-label="Match count for Elemental Resists" disabled />
+          <label for="limitResists" class="icon-label" data-tooltip="Match count">
+            <svg class="icon" aria-hidden="true"><use href="#icon-list-checks" /></svg>
+          </label>
+        </span>
+        <span class="icon-toggle">
+          <input type="checkbox" id="implicitResists" aria-label="Include implicits for Elemental Resists" disabled />
+          <label for="implicitResists" class="icon-label" data-tooltip="Include implicits">
+            <svg class="icon" aria-hidden="true"><use href="#icon-boxes" /></svg>
+          </label>
+        </span>
       </div>
       <div class="checkbox">
         <input type="checkbox" id="genericElementalAttacks" name="genericElementalAttacks" />
         <label for="genericElementalAttacks">Added Attacks</label>
-        <input type="checkbox" id="limitAttacks" aria-label="Match count for Added Attacks" disabled />
-        <label for="limitAttacks">Match count</label>
+        <span class="icon-toggle">
+          <input type="checkbox" id="limitAttacks" aria-label="Match count for Added Attacks" disabled />
+          <label for="limitAttacks" class="icon-label" data-tooltip="Match count">
+            <svg class="icon" aria-hidden="true"><use href="#icon-list-checks" /></svg>
+          </label>
+        </span>
       </div>
     </fieldset>
     <div class="checkbox option-checkbox">

@@ -43,6 +43,10 @@ button:hover {
   margin-bottom: 0.5rem;
 }
 
+.icon-sprite {
+  display: none;
+}
+
 .option-checkbox {
   margin-top: 1rem;
   margin-bottom: 0;
@@ -54,9 +58,9 @@ button:hover {
 
 fieldset .checkbox {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto 1fr 36px 36px;
   align-items: center;
-  column-gap: 4px;
+  column-gap: 6px;
 }
 
 fieldset .checkbox label {
@@ -64,11 +68,49 @@ fieldset .checkbox label {
 }
 
 fieldset .checkbox input:disabled + label {
-  opacity: 0.55;
+  opacity: 0.45;
+  cursor: default;
 }
 
 fieldset .checkbox:last-child {
   margin-bottom: 0;
+}
+
+.icon-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.icon-toggle input {
+  margin: 0;
+}
+
+.icon-label {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.icon-label[data-tooltip]::after {
+  left: auto;
+  right: 0;
+  transform: none;
+  min-width: 0;
+  white-space: nowrap;
+  padding: 5px 8px;
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .checkbox label {
