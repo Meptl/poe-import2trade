@@ -129,14 +129,17 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-const attributeWeights = {
-  "# to Strength": 1,
-  "# to Dexterity": 1,
-  "# to Intelligence": 1,
-  "# to Strength and Dexterity": 2,
-  "# to Strength and Intelligence": 2,
-  "# to Dexterity and Intelligence": 2,
-  "# to all Attributes": 3,
+const attributePseudo = {
+  id: "pseudo.pseudo_total_attributes",
+  multipliers: {
+    "# to Strength": 1,
+    "# to Dexterity": 1,
+    "# to Intelligence": 1,
+    "# to Strength and Dexterity": 2,
+    "# to Strength and Intelligence": 2,
+    "# to Dexterity and Intelligence": 2,
+    "# to all Attributes": 3,
+  },
 };
 const resistanceWeights = {
   "#% to Fire Resistance": 1,
@@ -324,6 +327,7 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
   const stats = [];
   const sums = new Map();
   let inAffix = false;
+  let inImplicit = false;
   let affix = 0;
 
   function addToGroup(group, value, limit) {
@@ -343,17 +347,18 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
   for (const line of lines) {
     if (line === "--------" || line.startsWith("{")) {
       inAffix = /^\{\s+(?:[\w-]+\s+)*(?:Prefix|Suffix|Unique)\s+Modifier\b/.test(line);
+      inImplicit = /^\{\s+(?:[\w-]+\s+)*Implicit\s+Modifier\b/.test(line);
       if (inAffix) affix++;
       continue;
     }
-    if (!inAffix || !line || line.endsWith("(rune)")) continue;
+    if ((!inAffix && !inImplicit) || !line || line.endsWith("(rune)")) continue;
 
     const cleaned = line
       .replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "")
       .replace(/\s+—\s+Unscalable Value$/, "");
     const humanText = cleaned.replace(/[+-]?\d+(?:\.\d+)?/g, "#");
     const range = cleaned.match(/(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)/);
-    const label = attacks && range && addedDamageLabels.get(humanText.toLowerCase());
+    const label = inAffix && attacks && range && addedDamageLabels.get(humanText.toLowerCase());
     const weights = label && (Object.hasOwn(attackWeights, label) ? attackWeights : localWeights);
     if (weights) {
       const average = (Number(range[1]) + Number(range[2])) / 2;
@@ -364,11 +369,11 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
     const number = cleaned.match(/[+-]?\d+(?:\.\d+)?/);
     const value = range ? Math.floor((Number(range[1]) + Number(range[2])) / 2)
       : number ? Number(number[0]) : null;
-    if (attributes && value !== null && Object.hasOwn(attributeWeights, humanText)) {
-      addToGroup(attributeWeights, value * attributeWeights[humanText], limitAttributes);
-    } else if (resists && value !== null && Object.hasOwn(resistanceWeights, humanText)) {
+    if (attributes && value !== null && Object.hasOwn(attributePseudo.multipliers, humanText)) {
+      addToGroup(attributePseudo, value * attributePseudo.multipliers[humanText], inAffix && limitAttributes);
+    } else if (inAffix && resists && value !== null && Object.hasOwn(resistanceWeights, humanText)) {
       addToGroup(resistanceWeights, value * resistanceWeights[humanText], limitResists);
-    } else {
+    } else if (inAffix) {
       const existing = stats.find(stat => stat.humanText === humanText);
       if (existing) {
         if (value !== null) existing.value += value;
@@ -401,13 +406,13 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
     }
   }
 
-  for (const [weights, { value, count }] of sums) {
-    const disabled = Boolean(hasDps && localWeights && weights === localWeights);
-    stats.push(disabled ? { weights, value, disabled: true } : { weights, value });
+  for (const [group, { value, count }] of sums) {
+    const disabled = Boolean(hasDps && localWeights && group === localWeights);
+    const stat = group.id ? { id: group.id, value } : { weights: group, value };
+    stats.push(disabled ? { ...stat, disabled: true } : stat);
     if (count) {
-      stats.push(disabled
-        ? { countLabels: Object.keys(weights), min: count, max: count, value: null, disabled: true }
-        : { countLabels: Object.keys(weights), min: count, max: count, value: null });
+      const countStat = { countLabels: Object.keys(group.multipliers ?? group), min: count, max: count, value: null };
+      stats.push(disabled ? { ...countStat, disabled: true } : countStat);
     }
   }
   const filters = stats.map(({ value, ...stat }) => {

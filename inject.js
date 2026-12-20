@@ -4,6 +4,7 @@ function applyTradeFilters({ itemClass, stats, equipment = [], clear }) {
   const store = provides?.store;
   const data = provides?.static_;
   const entries = data?.knownStats?.find(group => group.id === "explicit")?.entries;
+  const pseudoIds = new Set(data?.knownStats?.find(group => group.id === "pseudo")?.entries?.map(({ id }) => id));
   const categories = data?.propertyFilters?.find(group => group.id === "type_filters")
     ?.filters.find(filter => filter.id === "category")?.option.options;
   const equipmentFilterIds = new Set(
@@ -23,7 +24,8 @@ function applyTradeFilters({ itemClass, stats, equipment = [], clear }) {
 
   // Different IDs can share a label or differ only by a locality suffix.
   const byText = new Map();
-  for (const { humanText, weights, countLabels } of stats) {
+  for (const { id, humanText, weights, countLabels } of stats) {
+    if (id) continue;
     for (const text of countLabels ?? (weights ? Object.keys(weights) : [humanText])) {
       byText.set(text, []);
       if (text.includes("% reduced ")) byText.set(text.replace("% reduced ", "% increased "), []);
@@ -36,12 +38,20 @@ function applyTradeFilters({ itemClass, stats, equipment = [], clear }) {
 
   const appliedEquipment = equipment.filter(({ id }) => equipmentFilterIds.has(id));
   const matches = [];
-  for (const { humanText, weights, countLabels, min, max, disabled } of stats) {
+  for (const { id, humanText, weights, countLabels, min, max, disabled } of stats) {
     const isDisabled = Boolean(disabled && appliedEquipment.length);
     if (countLabels) {
       const filters = countLabels.flatMap(text => byText.get(text).map(id => ({ id, value: {} })));
       if (filters.length < min) return { error: "Not enough matching trade stats to limit affixes." };
       matches.push({ type: "count", filters, value: { min, max }, disabled: isDisabled });
+      continue;
+    }
+    if (id) {
+      if (pseudoIds.has(id)) {
+        const filter = { id, value: { min, max } };
+        if (isDisabled) filter.disabled = true;
+        matches.push({ type: "and", filter });
+      }
       continue;
     }
     if (weights) {
@@ -70,7 +80,7 @@ function applyTradeFilters({ itemClass, stats, equipment = [], clear }) {
     }
   }
   if (!matches.length && !appliedEquipment.length) {
-    return { error: "No matching explicit stats found on PoE 2 Trade." };
+    return { error: "No matching stats found on PoE 2 Trade." };
   }
 
   if (clear) store.commit("clearSearchForm");
