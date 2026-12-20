@@ -12,3 +12,4 @@
 | [example8.txt](./example8.txt) | Unique with flavor text|
 | [example9.txt](./example9.txt) | Weapon DPS scaling across quality levels |
 | [example10.txt](./example10.txt) | Focus with Energy Shield |
+| [example11.txt](./example11.txt) | Ring with mixed elemental and chaos resistance |

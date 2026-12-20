@@ -148,8 +148,21 @@ const resistanceWeights = {
   "#% to Fire and Cold Resistances": 2,
   "#% to Fire and Lightning Resistances": 2,
   "#% to Cold and Lightning Resistances": 2,
+  "#% to Fire and Chaos Resistances": 1,
+  "#% to Cold and Chaos Resistances": 1,
+  "#% to Lightning and Chaos Resistances": 1,
   "#% to all Elemental Resistances": 3,
 };
+const chaosResistanceWeights = {
+  "#% to Chaos Resistance": 1,
+  "#% to Fire and Chaos Resistances": 1,
+  "#% to Cold and Chaos Resistances": 1,
+  "#% to Lightning and Chaos Resistances": 1,
+};
+const resistanceCountLabels = [...new Set([
+  ...Object.keys(resistanceWeights),
+  ...Object.keys(chaosResistanceWeights),
+])];
 
 const addedDamageLabels = new Map();
 for (const label of [...Object.keys(attackWeights), ...Object.keys(weaponWeightGroups[0].weights)]) {
@@ -329,6 +342,8 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
   let inAffix = false;
   let inImplicit = false;
   let affix = 0;
+  let resistAffixCount = 0;
+  let lastResistAffix = 0;
 
   function addToGroup(group, value, limit) {
     let sum = sums.get(group);
@@ -371,8 +386,20 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
       : number ? Number(number[0]) : null;
     if (attributes && value !== null && Object.hasOwn(attributePseudo.multipliers, humanText)) {
       addToGroup(attributePseudo, value * attributePseudo.multipliers[humanText], inAffix && limitAttributes);
-    } else if (inAffix && resists && value !== null && Object.hasOwn(resistanceWeights, humanText)) {
-      addToGroup(resistanceWeights, value * resistanceWeights[humanText], limitResists);
+    } else if (
+      inAffix && resists && value !== null
+      && (Object.hasOwn(resistanceWeights, humanText) || Object.hasOwn(chaosResistanceWeights, humanText))
+    ) {
+      if (Object.hasOwn(resistanceWeights, humanText)) {
+        addToGroup(resistanceWeights, value * resistanceWeights[humanText], false);
+      }
+      if (Object.hasOwn(chaosResistanceWeights, humanText)) {
+        addToGroup(chaosResistanceWeights, value * chaosResistanceWeights[humanText], false);
+      }
+      if (limitResists && lastResistAffix !== affix) {
+        resistAffixCount++;
+        lastResistAffix = affix;
+      }
     } else if (inAffix) {
       const existing = stats.find(stat => stat.humanText === humanText);
       if (existing) {
@@ -414,6 +441,9 @@ function parseItem(text, { attributes, resists, attacks, limitAttributes, limitR
       const countStat = { countLabels: Object.keys(group.multipliers ?? group), min: count, max: count, value: null };
       stats.push(disabled ? { ...countStat, disabled: true } : countStat);
     }
+  }
+  if (resistAffixCount) {
+    stats.push({ countLabels: resistanceCountLabels, min: resistAffixCount, max: resistAffixCount, value: null });
   }
   const filters = stats.map(({ value, ...stat }) => {
     if (stat.humanText && ((hasDps && dpsAffixPattern.test(stat.humanText)) || isArmourAffix(stat.humanText, armourIds))) {
