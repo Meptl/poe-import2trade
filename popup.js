@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
     form.elements.limitResists.disabled = resistDisabled;
     form.elements.implicitResists.disabled = resistDisabled;
     form.elements.limitAttacks.disabled = !genericElementalAttacksCheckbox.checked;
+    form.elements.assumeIron.disabled = !searchDpsArmourCheckbox.checked;
   };
 
   // ui test
@@ -95,6 +96,7 @@ document.addEventListener("DOMContentLoaded", () => {
       limitResists: form.elements.limitResists.checked,
       limitAttacks: form.elements.limitAttacks.checked,
       searchDpsArmour: searchDpsArmourCheckbox.checked,
+      assumeIron: form.elements.assumeIron.checked,
       minBuffer: minBufferInput.valueAsNumber || 0,
       maxBuffer: maxBufferInput.valueAsNumber || 0,
     });
@@ -187,9 +189,39 @@ for (const label of [...Object.keys(attackWeights), ...Object.keys(weaponWeightG
   addedDamageLabels.set(label.toLowerCase(), label);
 }
 
-function parseWeaponDps(lines) {
+const IRON_RUNE_PHYS_PCT = 18;
+const twoHandedWeaponClasses = new Set([
+  "Two Hand Swords",
+  "Two Hand Axes",
+  "Two Hand Maces",
+  "Bows",
+  "Crossbows",
+  "Quarterstaves",
+  "Talismans",
+  "Staves",
+]);
+const oneHandedWeaponClasses = new Set([
+  "One Hand Swords",
+  "One Hand Axes",
+  "One Hand Maces",
+  "Claws",
+  "Daggers",
+  "Spears",
+  "Flails",
+  "Traps",
+]);
+
+function defaultWeaponSockets(itemClass) {
+  if (twoHandedWeaponClasses.has(itemClass)) return 2;
+  if (oneHandedWeaponClasses.has(itemClass)) return 1;
+  return 0;
+}
+
+function parseWeaponDps(lines, { itemClass, assumeIron = false } = {}) {
   let section = 0;
   let quality = 0;
+  let sockets = 0;
+  let corrupted = false;
   let physAvg = 0;
   let otherAvg = 0;
   let aps = 0;
@@ -197,6 +229,10 @@ function parseWeaponDps(lines) {
   let localApsPct = 0;
   let localFlatPhysAvg = 0;
   let localFlatOtherAvg = 0;
+  let runePhysPct = 0;
+  let runeApsPct = 0;
+  let runeFlatPhysAvg = 0;
+  let runeFlatOtherAvg = 0;
 
   for (const line of lines) {
     if (line === "--------") {
@@ -219,34 +255,67 @@ function parseWeaponDps(lines) {
       continue;
     }
     if (section > 1 && line && !line.startsWith("{")) {
+      if (line === "Corrupted") {
+        corrupted = true;
+        continue;
+      }
+      let match;
+      if ((match = line.match(/^Sockets:\s*(.+)$/))) {
+        sockets = (match[1].match(/[A-Z]/g) ?? []).length;
+        continue;
+      }
+      const isRune = line.endsWith("(rune)");
       const cleaned = line
         .replace(/\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, "")
         .replace(/\s+(?:\((?:rune|enchant|implicit|fractured|crafted|desecrated)\)|—\s+Unscalable Value)$/g, "");
-      let match;
       if ((match = cleaned.match(/^([+-]?\d+(?:\.\d+)?)% (increased|reduced) Physical Damage$/))) {
-        localPhysPct += (match[2] === "reduced" ? -1 : 1) * Number(match[1]);
+        const value = (match[2] === "reduced" ? -1 : 1) * Number(match[1]);
+        localPhysPct += value;
+        if (isRune) runePhysPct += value;
       } else if ((match = cleaned.match(/^([+-]?\d+(?:\.\d+)?)% (increased|reduced) Attack Speed$/))) {
-        localApsPct += (match[2] === "reduced" ? -1 : 1) * Number(match[1]);
+        const value = (match[2] === "reduced" ? -1 : 1) * Number(match[1]);
+        localApsPct += value;
+        if (isRune) runeApsPct += value;
       } else if ((match = cleaned.match(/^Adds (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) Physical [Dd]amage$/))) {
-        localFlatPhysAvg += (Number(match[1]) + Number(match[2])) / 2;
+        const avg = (Number(match[1]) + Number(match[2])) / 2;
+        localFlatPhysAvg += avg;
+        if (isRune) runeFlatPhysAvg += avg;
       } else if ((match = cleaned.match(/^Adds (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) (?:Fire|Cold|Lightning|Chaos) [Dd]amage$/))) {
-        localFlatOtherAvg += (Number(match[1]) + Number(match[2])) / 2;
+        const avg = (Number(match[1]) + Number(match[2])) / 2;
+        localFlatOtherAvg += avg;
+        if (isRune) runeFlatOtherAvg += avg;
       }
     }
   }
 
   if (!aps || (!physAvg && !otherAvg)) return null;
   // Normalize physical damage to at least 20% quality (weapons scale phys multiplicatively by quality).
-  const targetQuality = Math.max(20, quality);
-  const totalDps = (physAvg * (1 + targetQuality / 100) / (1 + quality / 100) + otherAvg) * aps;
-
-  // Back-calculate unmodified 20%-quality base weapon DPS from local modifiers.
+  const qualMult = 1 + quality / 100;
+  const targetQualMult = 1 + Math.max(20, quality) / 100;
   const physMult = 1 + localPhysPct / 100;
   const apsMult = 1 + localApsPct / 100;
-  const basePhysAvg = physMult > 0 ? Math.max(0, physAvg / (1 + quality / 100) / physMult - localFlatPhysAvg) : 0;
+
+  // Back-calculate unmodified 20%-quality base weapon DPS from local modifiers.
+  const unscaledPhysAvg = physMult > 0 ? physAvg / qualMult / physMult : 0;
+  const basePhysAvg = Math.max(0, unscaledPhysAvg - localFlatPhysAvg);
   const baseOtherAvg = Math.max(0, otherAvg - localFlatOtherAvg);
   const baseAps = apsMult > 0 ? aps / apsMult : aps;
   const baseDps = (basePhysAvg * 1.2 + baseOtherAvg) * baseAps;
+
+  let totalDps;
+  if (assumeIron) {
+    // Replace existing rune DPS modifiers with an Iron Rune (+18% phys) per socket.
+    const targetSockets = corrupted ? sockets : Math.max(defaultWeaponSockets(itemClass), sockets);
+    const targetPhysMult = Math.max(0, 1 + (localPhysPct - runePhysPct + targetSockets * IRON_RUNE_PHYS_PCT) / 100);
+    const targetPhysAvg = Math.max(0, unscaledPhysAvg - runeFlatPhysAvg) * targetPhysMult * targetQualMult;
+    const targetOtherAvg = Math.max(0, otherAvg - runeFlatOtherAvg);
+    const targetAps = runeApsPct && apsMult > 0
+      ? baseAps * Math.max(0, 1 + (localApsPct - runeApsPct) / 100)
+      : aps;
+    totalDps = (targetPhysAvg + targetOtherAvg) * targetAps;
+  } else {
+    totalDps = (physAvg * targetQualMult / qualMult + otherAvg) * aps;
+  }
 
   return { totalDps, baseDps };
 }
@@ -352,7 +421,7 @@ function isArmourAffix(humanText, armourIds) {
     || (target.includes("Energy Shield") && armourIds.has("es"));
 }
 
-function parseItem(text, { attributes, resists, attacks, implicitAttributes, implicitResists, limitAttributes, limitResists, limitAttacks, searchDpsArmour, minBuffer, maxBuffer }) {
+function parseItem(text, { attributes, resists, attacks, implicitAttributes, implicitResists, limitAttributes, limitResists, limitAttacks, searchDpsArmour, assumeIron, minBuffer, maxBuffer }) {
   const lines = text.split("\n").map(line => line.trim());
   const itemClass = lines[0].match(/^Item Class:\s*(.+)$/)?.[1];
   const localWeights = weaponWeightGroups.find(group => group.classes.includes(itemClass))?.weights;
@@ -436,7 +505,7 @@ function parseItem(text, { attributes, resists, attacks, implicitAttributes, imp
   let hasDps = false;
   const armourIds = new Set();
   if (searchDpsArmour) {
-    const weaponDps = parseWeaponDps(lines);
+    const weaponDps = parseWeaponDps(lines, { itemClass, assumeIron });
     if (weaponDps !== null) {
       hasDps = true;
       equipment.push({

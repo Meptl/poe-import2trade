@@ -50,9 +50,21 @@ button:hover {
 .option-checkbox {
   margin-top: 1rem;
   margin-bottom: 0;
+  display: grid;
+  grid-template-columns: auto auto 1fr 36px;
+  align-items: center;
+  column-gap: 6px;
 }
 
-.option-checkbox [data-tooltip]::after {
+.option-checkbox label {
+  margin: 0;
+}
+
+.option-checkbox > [data-tooltip] {
+  justify-self: start;
+}
+
+.option-checkbox > [data-tooltip]::after {
   max-width: 220px;
 }
 
@@ -67,7 +79,7 @@ fieldset .checkbox label {
   margin: 0;
 }
 
-fieldset .checkbox input:disabled + label {
+.checkbox input:disabled + label {
   opacity: 0.45;
   cursor: default;
 }
