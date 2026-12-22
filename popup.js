@@ -514,13 +514,18 @@ function parseItem(text, { attributes, resists, attacks, implicitAttributes, imp
         ...rangeAboveBase(weaponDps.totalDps, weaponDps.baseDps, minBuffer, maxBuffer, 2),
       });
     }
-    for (const { id, label, total, base } of parseArmourDefenses(lines)) {
+    const defenses = parseArmourDefenses(lines);
+    // Keep one defense filter (preferring the largest value, e.g. Armour/Evasion over ES,
+    // for finer granularity) and set the remaining defenses to min 1 to lock in hybrid bases.
+    const primaryDefense = defenses.reduce((best, defense) => (
+      !best || defense.total > best.total ? defense : best
+    ), null);
+    for (const defense of defenses) {
+      const { id, label, total, base } = defense;
       armourIds.add(id);
-      equipment.push({
-        id,
-        label,
-        ...rangeAboveBase(total, base, minBuffer, maxBuffer, 0),
-      });
+      equipment.push(defense === primaryDefense
+        ? { id, label, ...rangeAboveBase(total, base, minBuffer, maxBuffer, 0) }
+        : { id, label, min: 1 });
     }
   }
 
