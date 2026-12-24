@@ -84,7 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const text = itemText.value.trim();
     if (!text) return showError("Please paste the item text.");
 
-    const { itemClass, stats, equipment } = parseItem(text, {
+    const { itemClass, itemType, stats, equipment } = parseItem(text, {
       attributes: genericAttributesCheckbox.checked,
       resists: genericElementalResistsCheckbox.checked,
       attacks: genericElementalAttacksCheckbox.checked,
@@ -109,7 +109,7 @@ document.addEventListener("DOMContentLoaded", () => {
         target: { tabId: tab.id },
         world: "MAIN",
         func: applyTradeFilters,
-        args: [{ itemClass, stats, equipment, clear: clearCheckbox.checked }],
+        args: [{ itemClass, itemType, stats, equipment, clear: clearCheckbox.checked }],
       });
       const result = injection?.result;
       if (!result) return showError("Could not update the trade form. Reload the page and try again.");
@@ -181,6 +181,7 @@ const resistanceCountLabels = [...new Set([
   ...Object.keys(resistanceWeights),
   ...Object.keys(chaosResistanceWeights),
 ])];
+const tabletUsesPseudoId = "pseudo.pseudo_number_of_uses_remaining";
 
 const addedDamageLabels = new Map();
 for (const label of [...Object.keys(attackWeights), ...Object.keys(weaponWeightGroups[0].weights)]) {
@@ -421,7 +422,13 @@ function isArmourAffix(humanText, armourIds) {
 
 function parseItem(text, { attributes, resists, attacks, implicitResists, limitAttributes, limitResists, limitAttacks, searchDpsArmour, assumeIron, minBuffer, maxBuffer }) {
   const lines = text.split("\n").map(line => line.trim());
-  const itemClass = lines[0].match(/^Item Class:\s*(.+)$/)?.[1];
+  const headerEnd = lines.indexOf("--------");
+  const header = (headerEnd === -1 ? lines : lines.slice(0, headerEnd)).filter(Boolean);
+  const itemClass = header[0]?.match(/^Item Class:\s*(.+)$/)?.[1];
+  const rarity = header[1]?.match(/^Rarity:\s*(.+)$/)?.[1];
+  const itemType = itemClass === "Tablet" && rarity && rarity !== "Unique" && header.length >= 3
+    ? header.at(-1)
+    : undefined;
   const localWeights = weaponWeightGroups.find(group => group.classes.includes(itemClass))?.weights;
   const elementalResistGroup = implicitResists ? resistancePseudo : resistanceWeights;
   const chaosResistGroup = implicitResists ? chaosResistancePseudo : chaosResistanceWeights;
@@ -488,6 +495,8 @@ function parseItem(text, { attributes, resists, attacks, implicitResists, limitA
         resistAffixCount++;
         lastResistAffix = affix;
       }
+    } else if (inImplicit && itemClass === "Tablet" && value !== null && /^# uses? remaining$/.test(humanText)) {
+      stats.push({ id: tabletUsesPseudoId, value });
     } else if (inAffix) {
       const existing = stats.find(stat => stat.humanText === humanText);
       if (existing) {
@@ -555,5 +564,5 @@ function parseItem(text, { attributes, resists, attacks, implicitResists, limitA
     return stat;
   });
 
-  return { itemClass, stats: filters, equipment };
+  return { itemClass, itemType, stats: filters, equipment };
 }

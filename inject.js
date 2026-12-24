@@ -1,5 +1,5 @@
 // Executed in the page's MAIN world by chrome.scripting; keep dependencies local.
-function applyTradeFilters({ itemClass, stats, equipment = [], clear }) {
+function applyTradeFilters({ itemClass, itemType, stats, equipment = [], clear }) {
   const provides = document.querySelector("#trade")?.__vue_app__?._context.provides;
   const store = provides?.store;
   const data = provides?.static_;
@@ -21,6 +21,15 @@ function applyTradeFilters({ itemClass, stats, equipment = [], clear }) {
     .replace(/([Ss])taves$/, "$1taff").replace(/^Foci$/, "Focus");
   const category = categories.find(({ text }) => text === className)
     ?? categories.find(({ text }) => `${text.replace(/^Any /, "")}s` === className);
+  const mapTypes = data?.knownItems?.find(group => group.id === "map")?.entries
+    ?.filter(entry => entry.type && !entry.flags?.unique && !entry.name)
+    .map(entry => entry.type) ?? [];
+  const resolvedItemType = itemType && (
+    mapTypes.find(type => type === itemType)
+    ?? mapTypes
+      .filter(type => new RegExp(`(?:^|\\s)${type.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|\\s)`).test(itemType))
+      .sort((a, b) => b.length - a.length)[0]
+  );
 
   // Different IDs can share a label or differ only by a locality suffix.
   const byText = new Map();
@@ -84,6 +93,9 @@ function applyTradeFilters({ itemClass, stats, equipment = [], clear }) {
   }
 
   if (clear) store.commit("clearSearchForm");
+  if (resolvedItemType) {
+    store.commit("setItem", { type: resolvedItemType });
+  }
   if (category) {
     store.commit("setPropertyFilter", {
       group: "type_filters", index: "category", value: { option: category.id },

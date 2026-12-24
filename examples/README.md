@@ -13,3 +13,4 @@
 | [example9.txt](./example9.txt) | Weapon DPS scaling across quality levels |
 | [example10.txt](./example10.txt) | Focus with Energy Shield |
 | [example11.txt](./example11.txt) | Ring with mixed elemental and chaos resistance |
+| [example12.txt](./example12.txt) | Tablet with uses remaining implicit |
