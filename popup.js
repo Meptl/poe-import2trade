@@ -11,10 +11,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const searchDpsArmourCheckbox = document.getElementById("searchDpsArmour");
   const checkboxes = [...form.querySelectorAll('input[type="checkbox"]')];
   const syncOptions = () => {
-    const attrDisabled = !genericAttributesCheckbox.checked;
     const resistDisabled = !genericElementalResistsCheckbox.checked;
-    form.elements.limitAttributes.disabled = attrDisabled;
-    form.elements.implicitAttributes.disabled = attrDisabled;
+    form.elements.limitAttributes.disabled = !genericAttributesCheckbox.checked;
     form.elements.limitResists.disabled = resistDisabled;
     form.elements.implicitResists.disabled = resistDisabled;
     form.elements.limitAttacks.disabled = !genericElementalAttacksCheckbox.checked;
@@ -90,7 +88,6 @@ document.addEventListener("DOMContentLoaded", () => {
       attributes: genericAttributesCheckbox.checked,
       resists: genericElementalResistsCheckbox.checked,
       attacks: genericElementalAttacksCheckbox.checked,
-      implicitAttributes: form.elements.implicitAttributes.checked,
       implicitResists: form.elements.implicitResists.checked,
       limitAttributes: form.elements.limitAttributes.checked,
       limitResists: form.elements.limitResists.checked,
@@ -140,18 +137,19 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-const attributeWeights = {
-  "# to Strength": 1,
-  "# to Dexterity": 1,
-  "# to Intelligence": 1,
-  "# to Strength and Dexterity": 2,
-  "# to Strength and Intelligence": 2,
-  "# to Dexterity and Intelligence": 2,
-  "# to all Attributes": 3,
-};
+// Always use the pseudo stat for attributes (includes implicits); weighted sum groups
+// for attributes are broken on the trade site.
 const attributePseudo = {
   id: "pseudo.pseudo_total_attributes",
-  multipliers: attributeWeights,
+  multipliers: {
+    "# to Strength": 1,
+    "# to Dexterity": 1,
+    "# to Intelligence": 1,
+    "# to Strength and Dexterity": 2,
+    "# to Strength and Intelligence": 2,
+    "# to Dexterity and Intelligence": 2,
+    "# to all Attributes": 3,
+  },
 };
 const resistanceWeights = {
   "#% to Fire Resistance": 1,
@@ -421,11 +419,10 @@ function isArmourAffix(humanText, armourIds) {
     || (target.includes("Energy Shield") && armourIds.has("es"));
 }
 
-function parseItem(text, { attributes, resists, attacks, implicitAttributes, implicitResists, limitAttributes, limitResists, limitAttacks, searchDpsArmour, assumeIron, minBuffer, maxBuffer }) {
+function parseItem(text, { attributes, resists, attacks, implicitResists, limitAttributes, limitResists, limitAttacks, searchDpsArmour, assumeIron, minBuffer, maxBuffer }) {
   const lines = text.split("\n").map(line => line.trim());
   const itemClass = lines[0].match(/^Item Class:\s*(.+)$/)?.[1];
   const localWeights = weaponWeightGroups.find(group => group.classes.includes(itemClass))?.weights;
-  const attributeGroup = implicitAttributes ? attributePseudo : attributeWeights;
   const elementalResistGroup = implicitResists ? resistancePseudo : resistanceWeights;
   const chaosResistGroup = implicitResists ? chaosResistancePseudo : chaosResistanceWeights;
   const stats = [];
@@ -475,8 +472,8 @@ function parseItem(text, { attributes, resists, attacks, implicitAttributes, imp
     const number = cleaned.match(/[+-]?\d+(?:\.\d+)?/);
     const value = range ? Math.floor((Number(range[1]) + Number(range[2])) / 2)
       : number ? Number(number[0]) : null;
-    if ((inAffix || implicitAttributes) && attributes && value !== null && Object.hasOwn(attributeWeights, humanText)) {
-      addToGroup(attributeGroup, value * attributeWeights[humanText], inAffix && limitAttributes);
+    if (attributes && value !== null && Object.hasOwn(attributePseudo.multipliers, humanText)) {
+      addToGroup(attributePseudo, value * attributePseudo.multipliers[humanText], inAffix && limitAttributes);
     } else if (
       (inAffix || implicitResists) && resists && value !== null
       && (Object.hasOwn(resistanceWeights, humanText) || Object.hasOwn(chaosResistanceWeights, humanText))
